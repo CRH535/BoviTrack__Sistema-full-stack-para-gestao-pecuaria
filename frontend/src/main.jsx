@@ -9,7 +9,6 @@ import "./styles/icons.css";
 import "./styles/navigation-images.css";
 import App from "./App.jsx";
 import { AuthProvider } from "./auth/AuthContext.jsx";
-import { BlackHoleTransitionProvider } from "./transitions/BlackHoleTransitionProvider.jsx";
 import { PreferencesProvider } from "./preferences/PreferencesProvider.jsx";
 import { TutorialProvider } from "./tutorial/TutorialProvider.jsx";
 
@@ -17,13 +16,11 @@ createRoot(document.getElementById("root")).render(
   <StrictMode>
     <PreferencesProvider>
       <BrowserRouter>
-        <BlackHoleTransitionProvider>
-          <AuthProvider>
-            <TutorialProvider>
-              <App />
-            </TutorialProvider>
-          </AuthProvider>
-        </BlackHoleTransitionProvider>
+        <AuthProvider>
+          <TutorialProvider>
+            <App />
+          </TutorialProvider>
+        </AuthProvider>
       </BrowserRouter>
     </PreferencesProvider>
   </StrictMode>,

@@ -61,7 +61,7 @@ function MinhaConta() {
         data: { confirmacao: "EXCLUIR" },
       });
 
-      await logout();
+      void logout();
       navigate("/login", {
         replace: true,
         state: { mensagem: resposta.data.mensagem },

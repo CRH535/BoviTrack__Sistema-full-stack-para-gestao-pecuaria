@@ -1,8 +1,7 @@
 import Button from "../components/ui/Button";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
-import { useBlackHoleTransition } from "../transitions/useBlackHoleTransition";
 import PasswordInput from "../components/PasswordInput";
 import Marca from "../components/Marca";
 
@@ -15,29 +14,25 @@ function Login() {
     Boolean(location.state?.mensagem),
   );
   const [enviando, setEnviando] = useState(false);
-  const [destinoLogin, setDestinoLogin] = useState("/");
   const { autenticado, carregando, login } = useAuth();
-  const { sinalizarDestinoPronto, transicaoAtiva } =
-    useBlackHoleTransition();
+  const origem = location.state?.from;
+  const destinoLogin = origem?.pathname?.startsWith("/") && !origem.pathname.startsWith("//")
+    ? { pathname: origem.pathname, search: origem.search, hash: origem.hash }
+    : "/";
 
-  useEffect(() => {
-    sinalizarDestinoPronto("login");
-  }, [sinalizarDestinoPronto]);
-
-  if (!carregando && autenticado && !enviando && !transicaoAtiva) {
+  if (!carregando && autenticado && !enviando) {
     return <Navigate to={destinoLogin} replace />;
   }
 
   async function entrar(evento) {
     evento.preventDefault();
-    if (carregando || enviando || transicaoAtiva) return;
+    if (carregando || enviando) return;
     setMensagem("");
     setMensagemSucesso(false);
     setEnviando(true);
 
     try {
       await login(email, senha);
-      setDestinoLogin(location.state?.from?.pathname || "/");
     } catch (erro) {
       setMensagem(erro.message || "Erro ao realizar login");
     } finally {
@@ -98,9 +93,9 @@ function Login() {
               placeholder="Digite sua senha"
             />
 
-            <Button startIcon="entrar" loading={carregando || enviando || transicaoAtiva}
+            <Button startIcon="entrar" loading={carregando || enviando}
               type="submit"
-              disabled={carregando || enviando || transicaoAtiva}
+              disabled={carregando || enviando}
             >
               {carregando
                 ? "Verificando sessão..."

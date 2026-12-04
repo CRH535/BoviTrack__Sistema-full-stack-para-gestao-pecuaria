@@ -1,36 +1,42 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useMatch, useNavigate, useOutletContext } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
-import { useBlackHoleTransition } from "../transitions/useBlackHoleTransition";
 import AppSidebar from "./AppSidebar";
+import AppErrorBoundary from "./AppErrorBoundary";
+import CarregamentoPainel from "./CarregamentoPainel";
 import IconeImagem from "./IconeImagem";
 
 function ConteudoRota() {
-  const concluirEntrada = useOutletContext();
-  const painel = Boolean(useMatch("/"));
+  const entrada = useOutletContext();
+  const { concluirEntrada, carregandoPainel } = entrada;
+  const painel = useMatch("/");
+  const ficha = useMatch("/animais/:id");
+  const aguardaDados = Boolean(painel || ficha);
 
   useEffect(() => {
-    if (!painel) concluirEntrada();
-  }, [concluirEntrada, painel]);
+    if (!aguardaDados) concluirEntrada();
+  }, [concluirEntrada, aguardaDados]);
 
-  return <Outlet context={concluirEntrada} />;
+  useEffect(() => {
+    if (!carregandoPainel && document.activeElement === document.body) {
+      document.getElementById("conteudo-principal")?.focus();
+    }
+  }, [carregandoPainel]);
+
+  return <Outlet context={entrada} />;
 }
 
 export default function LayoutApp() {
-  const { usuario, logout, finalizarLogoutVisual } = useAuth();
+  const { usuario, logout } = useAuth();
+  const { concluirEntrada, carregandoPainel } = useOutletContext();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [menu, setMenu] = useState(false);
   const [busca, setBusca] = useState("");
   const fechar = useCallback(() => setMenu(false), []);
-  const {
-    iniciarTransicao,
-    sinalizarOperacaoConcluida,
-  } = useBlackHoleTransition();
-  async function sair() {
-    if (!iniciarTransicao("/login", { aguardarOperacao: true })) return;
-    await logout({ manterInterface: true });
-    sinalizarOperacaoConcluida(finalizarLogoutVisual);
+  function sair() {
+    void logout();
+    navigate("/login", { replace: true });
   }
   function pesquisar(event) {
     event.preventDefault();
@@ -101,12 +107,11 @@ export default function LayoutApp() {
           </Link>
         </header>
         <main id="conteudo-principal" className="page-content" tabIndex={-1}>
-          <Suspense
-            key={pathname}
-            fallback={<p className="session-loading inline-loading" role="status">Carregando tela...</p>}
-          >
-            <ConteudoRota />
-          </Suspense>
+          <AppErrorBoundary key={pathname} interno onError={concluirEntrada}>
+            <Suspense fallback={carregandoPainel ? null : <CarregamentoPainel interno />}>
+              <ConteudoRota />
+            </Suspense>
+          </AppErrorBoundary>
         </main>
       </section>
     </div>

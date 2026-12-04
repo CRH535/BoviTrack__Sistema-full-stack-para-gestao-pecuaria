@@ -90,11 +90,9 @@ export function TutorialProvider({ children }) {
     let frame = 0;
     const aguardarInterface = () => {
       const destino = document.querySelector(retomando ? ".app-shell" : '[data-tour="dashboard"]');
-      const carregamento = document.querySelector(".carregamento-painel");
-      const carregamentoVisivel = carregamento && getComputedStyle(carregamento).visibility === "visible";
-      const transicaoAtiva = document.documentElement.classList.contains("black-hole-transition-active");
+      const carregamento = document.querySelector("[data-carregamento-rota]");
 
-      if (destino && !carregamentoVisivel && !transicaoAtiva) {
+      if (destino && !carregamento) {
         rememberFocus();
         if (retomando) setStepIndex(clampStep(persistedState.step));
         changePhase(retomando ? "tour" : "welcome");

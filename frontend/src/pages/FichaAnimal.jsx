@@ -1,7 +1,8 @@
 import Button from "../components/ui/Button";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import api from "../services/api";
+import CarregamentoPainel from "../components/CarregamentoPainel";
 import IlustracaoModulo from "../components/IlustracaoModulo";
 const ControlePesagens = lazy(() => import("../components/ControlePesagens"));
 const ControleDesmama = lazy(() => import("../components/ControleDesmama"));
@@ -22,6 +23,7 @@ const abas = [
 ];
 export default function FichaAnimal() {
   const { id } = useParams();
+  const { concluirEntrada, carregandoPainel } = useOutletContext();
   const [params, setParams] = useSearchParams();
   const solicitada = params.get("aba");
   const ativa = abas.some((a) => a.id === solicitada) ? solicitada : "resumo";
@@ -44,10 +46,13 @@ export default function FichaAnimal() {
           setErro("Não foi possível carregar a ficha do animal.");
       })
       .finally(() => {
-        if (!controller.signal.aborted) setCarregando(false);
+        if (!controller.signal.aborted) {
+          setCarregando(false);
+          concluirEntrada();
+        }
       });
     return () => controller.abort();
-  }, [id, tentativa]);
+  }, [concluirEntrada, id, tentativa]);
   function abrir(aba) {
     const novo = new URLSearchParams(params);
     novo.set("aba", aba);
@@ -70,7 +75,11 @@ export default function FichaAnimal() {
     hidden: ativa !== aba,
     tabIndex: 0,
   });
-  if (carregando) return <Carregamento texto="Carregando ficha do animal..." />;
+  if (carregando) {
+    if (carregandoPainel) return null;
+    if (tentativa === 0) return <CarregamentoPainel interno texto="Carregando ficha do animal…" />;
+    return <Carregamento texto="Carregando ficha do animal..." />;
+  }
   if (!animal)
     return (
       <div className="page">

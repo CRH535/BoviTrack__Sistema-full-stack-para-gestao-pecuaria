@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "test": "node --test tests/api.test.js tests/financas.test.js tests/icons.test.js",
     "test:icons": "node --test tests/icons.test.js",
-    "test:e2e": "node ../scripts/test-isolated.cjs e2e"
+    "test:e2e": "node ../scripts/test-isolated.cjs e2e",
+    "test:transicoes": "playwright test -c playwright.transitions.config.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

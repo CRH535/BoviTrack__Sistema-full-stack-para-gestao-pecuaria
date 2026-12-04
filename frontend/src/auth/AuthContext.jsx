@@ -6,12 +6,17 @@ import AuthContext from "./auth-context";
 export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(null);
   const [carregando, setCarregando] = useState(Boolean(supabase));
-  const logoutVisual = useRef(false);
+  const [encerrandoSessao, setEncerrandoSessao] = useState(false);
+  const encerrando = useRef(null);
 
   useEffect(() => {
     if (!supabase) return;
     const atualizarSessao = (sessao) => {
-      if (logoutVisual.current) return;
+      if (encerrando.current && sessao) return;
+      if (!sessao) {
+        encerrando.current = null;
+        setEncerrandoSessao(false);
+      }
       definirSessaoAcesso(sessao);
       const conta = sessao?.user;
       setUsuario(conta ? {
@@ -50,10 +55,13 @@ export function AuthProvider({ children }) {
     if (error) throw new Error("Não foi possível entrar. Tente novamente.");
   }
 
-  async function logout({ manterInterface = false } = {}) {
-    logoutVisual.current = manterInterface;
+  async function logout() {
+    if (encerrando.current) return;
+    const operacao = Symbol();
+    encerrando.current = supabase ? operacao : null;
+    setEncerrandoSessao(Boolean(supabase));
     definirSessaoAcesso(null);
-    if (!manterInterface) setUsuario(null);
+    setUsuario(null);
     if (!supabase) return;
 
     try {
@@ -61,14 +69,13 @@ export function AuthProvider({ children }) {
       if (error) throw error;
     } catch {
       // Uma falha no servidor não deve restaurar a sessão após recarregar.
-      try { localStorage.removeItem(chaveSessaoSupabase); } catch { /* Armazenamento indisponível. */ }
+      if (encerrando.current === operacao) {
+        try { localStorage.removeItem(chaveSessaoSupabase); } catch { /* Armazenamento indisponível. */ }
+        encerrando.current = null;
+        setEncerrandoSessao(false);
+      }
       console.error("Não foi possível confirmar o logout no Supabase");
     }
-  }
-
-  function finalizarLogoutVisual() {
-    setUsuario(null);
-    logoutVisual.current = false;
   }
 
   async function cadastrar({ nome, email, senha }) {
@@ -103,10 +110,10 @@ export function AuthProvider({ children }) {
       usuario,
       autenticado: Boolean(usuario),
       carregando,
+      encerrandoSessao,
       login,
       cadastrar,
       logout,
-      finalizarLogoutVisual,
       atualizarConta,
     }}>
       {children}

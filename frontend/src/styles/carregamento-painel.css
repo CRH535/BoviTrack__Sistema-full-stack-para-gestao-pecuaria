@@ -15,10 +15,6 @@
     var(--carregamento-fundo);
   color: var(--text);
   text-align: center;
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--duration) ease-out, visibility 0s var(--duration);
 }
 
 :root[data-theme="dark"] .carregamento-painel {
@@ -26,11 +22,11 @@
   --carregamento-brilho: var(--chart-line);
 }
 
-.carregamento-painel--ativo {
-  visibility: visible;
-  opacity: 1;
-  pointer-events: auto;
-  transition: none;
+.carregamento-painel--interno {
+  position: static;
+  min-height: min(48svh, 24rem);
+  border-radius: var(--radius);
+  padding: 1.5rem;
 }
 
 .carregamento-painel__conteudo {
@@ -85,11 +81,23 @@
   background: radial-gradient(ellipse, var(--carregamento-brilho), transparent 72%);
   content: "";
   animation: brilho-carregamento 1.6s linear infinite;
-  animation-play-state: paused;
 }
 
-.carregamento-painel--ativo .carregamento-painel__linha::after {
-  animation-play-state: running;
+.carregamento-painel--interno .carregamento-painel__emblema {
+  height: 3.75rem;
+}
+
+.carregamento-painel--interno .carregamento-painel__marca {
+  font-size: 1.75rem;
+}
+
+.carregamento-painel--interno p {
+  font-size: 1rem;
+}
+
+.carregamento-painel--interno .carregamento-painel__linha {
+  width: min(90%, 13rem);
+  height: 0.25rem;
 }
 
 @keyframes brilho-carregamento {
@@ -98,10 +106,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .carregamento-painel {
-    transition: none;
-  }
-
   .carregamento-painel__linha::after {
     left: 31%;
     animation: none;

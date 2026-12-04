@@ -99,7 +99,7 @@ test("vacina e vacinação mantêm cadastro, edição, exclusão e histórico na
 
 test.describe("transições de sessão", () => {
   test.use({ reducedMotion: "no-preference" });
-  test("login aguarda os dados do painel e logout mantém a transição original", async ({
+  test("login aguarda os dados do painel e logout usa o padrão novo", async ({
     page,
   }, info) => {
     await page.goto("/login");
@@ -147,14 +147,9 @@ test.describe("transições de sessão", () => {
     const menu = page.getByRole("button", { name: "Abrir menu", exact: true });
     if (await menu.isVisible()) await menu.click();
     await page.getByRole("button", { name: "Sair", exact: true }).click();
-    await expect(page.locator("html")).toHaveClass(
-      /black-hole-transition-active/,
-    );
-    await expect(page.locator(".black-hole-transition__brand-mark")).toHaveAttribute("src", "/favicon.svg");
-    await expect(page.locator("html")).not.toHaveClass(
-      /black-hole-transition-active/,
-      { timeout: 15000 },
-    );
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.locator('[class*="black-hole-"]')).toHaveCount(0);
+    await expect(page.locator("[data-carregamento-rota]")).toHaveCount(0);
     await expect(
       page.getByRole("heading", { name: "Acesse sua conta" }),
     ).toBeVisible();
@@ -164,11 +159,6 @@ test.describe("transições de sessão", () => {
 test("recarga preserva a sessão e permite recuperar o painel após uma falha", async ({ page }) => {
   await login(page);
   const carregamento = page.locator(".carregamento-painel");
-  const liberarSessao = Promise.withResolvers();
-  await page.route("http://127.0.0.1:3005/auth/me", async (route) => {
-    await liberarSessao.promise;
-    await route.continue();
-  });
   const liberarPainel = Promise.withResolvers();
   await page.route("http://127.0.0.1:3005/dashboard", async (route) => {
     await liberarPainel.promise;
@@ -179,16 +169,10 @@ test("recarga preserva a sessão e permite recuperar o painel após uma falha", 
     await expect(carregamento.getByRole("status")).toBeVisible();
     const linha = carregamento.locator(".carregamento-painel__linha");
     await expect.poll(() => linha.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("none");
-    const requisicaoPainel = page.waitForRequest("http://127.0.0.1:3005/dashboard");
-    liberarSessao.resolve();
-    await requisicaoPainel;
-    await expect(carregamento.getByRole("status")).toBeVisible();
   } finally {
-    liberarSessao.resolve();
     liberarPainel.resolve();
   }
   await expect(carregamento).toBeHidden();
-  await expect(carregamento).toHaveCSS("transition-property", "none");
   await expect(page.getByRole("alert")).toHaveText("Erro ao carregar o dashboard");
   await page.getByRole("button", { name: "Tentar novamente" }).click();
   await expect(page.locator('[data-tour="dashboard"]')).toBeVisible();
@@ -219,11 +203,11 @@ test("preserva o destino do login e mantém o carregamento de menu no conteúdo"
     if (await menu.isVisible()) await menu.click();
     await page.getByRole("link", { name: "Dashboard", exact: true }).click();
     const status = page.locator(".page-content").getByRole("status");
-    await expect(page.locator(".carregamento-painel")).toBeHidden();
+    await expect(page.locator(".carregamento-painel--interno")).toBeVisible();
     await expect(page.getByRole("search")).toBeVisible();
-    await expect(status).toHaveText("Carregando tela...");
+    await expect(status).toHaveText("Carregando tela…");
     liberarModulo.resolve();
-    await expect(status).toHaveText("Carregando visão geral do rebanho...");
+    await expect(status).toHaveText("Carregando visão geral do rebanho…");
   } finally {
     liberarModulo.resolve();
     liberarPainel.resolve();

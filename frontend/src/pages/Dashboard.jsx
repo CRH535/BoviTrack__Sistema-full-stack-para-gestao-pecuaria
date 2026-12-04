@@ -1,4 +1,5 @@
 import Button from "../components/ui/Button";
+import CarregamentoPainel from "../components/CarregamentoPainel";
 import { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import DashboardConteudo from "../components/dashboard/DashboardConteudo";
@@ -25,7 +26,7 @@ function Dashboard() {
   const [erro, setErro] = useState("");
   const [carregamentoConcluido, setCarregamentoConcluido] = useState(false);
   const [tentativa, setTentativa] = useState(0);
-  const concluirEntrada = useOutletContext();
+  const { concluirEntrada, carregandoPainel } = useOutletContext();
 
   useEffect(() => {
     let componenteAtivo = true;
@@ -62,6 +63,10 @@ function Dashboard() {
   }, [concluirEntrada, tentativa]);
 
   if (!carregamentoConcluido) {
+    if (carregandoPainel) return null;
+    if (tentativa === 0) {
+      return <CarregamentoPainel interno texto="Carregando visão geral do rebanho…" />;
+    }
     return (
       <p className="session-loading inline-loading" role="status">
         Carregando visão geral do rebanho...

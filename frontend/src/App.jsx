@@ -1,9 +1,11 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes, useParams } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import Layout from "./components/LayoutApp";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import AdminRoute from "./auth/AdminRoute";
 import AppErrorBoundary from "./components/AppErrorBoundary";
+import CarregamentoPainel from "./components/CarregamentoPainel";
+import { useAuth } from "./auth/useAuth";
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Propriedades = lazy(() => import("./pages/Propriedades"));
 const Animais = lazy(() => import("./pages/Animais"));
@@ -27,15 +29,15 @@ function FichaAnimalRoute() {
 }
 
 function App() {
+  const { pathname } = useLocation();
+  const { encerrandoSessao } = useAuth();
+  const chave = pathname === "/login" || pathname === "/cadastro" ? pathname : "app";
+
+  if (encerrandoSessao) return <CarregamentoPainel texto="Encerrando sessão…" />;
+
   return (
-    <AppErrorBoundary>
-      <Suspense
-        fallback={
-          <p className="session-loading" role="status">
-            Carregando tela...
-          </p>
-        }
-      >
+    <AppErrorBoundary key={chave}>
+      <Suspense fallback={<CarregamentoPainel />}>
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/cadastro" element={<Cadastro />} />

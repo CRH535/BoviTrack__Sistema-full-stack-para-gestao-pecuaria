@@ -17,10 +17,10 @@ function ProtectedRoute() {
 
   return (
     <>
-      <CarregamentoPainel ativo={carregandoPainel} />
+      {carregandoPainel && <CarregamentoPainel texto="Carregando seu painel…" />}
       {autenticado && (
-        <div key={usuario.id} inert={carregandoPainel}>
-          <Outlet context={concluirEntrada} />
+        <div key={usuario.id} inert={carregandoPainel} aria-hidden={carregandoPainel || undefined}>
+          <Outlet context={{ concluirEntrada, carregandoPainel }} />
         </div>
       )}
     </>
