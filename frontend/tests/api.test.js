@@ -1,43 +1,52 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import axios from "axios";
-import api, { definirLogoutEmAndamento, definirTokenAcesso, limparTokenAcesso, obterTokenAcesso, renovarSessao } from "../src/services/api.js";
+import api, { definirSessaoAcesso } from "../src/services/api.js";
 
 function resposta(config, data, headers = {}) {
   return { config, data, headers, status: 200, statusText: "OK" };
 }
 
-test("refresh atrasado não ressuscita logout nem substitui login novo", async () => {
-  definirLogoutEmAndamento(false);
-  let liberar;
-  let iniciou;
-  const iniciado = new Promise((resolve) => { iniciou = resolve; });
-  api.defaults.adapter = (config) => new Promise((resolve) => {
-    liberar = () => resolve(resposta(config, { token: "token-antigo" }));
-    iniciou();
-  });
-  const pendente = renovarSessao();
-  const rejeitado = assert.rejects(pendente, axios.isCancel);
-  await iniciado;
-  definirLogoutEmAndamento(true);
-  limparTokenAcesso();
-  definirTokenAcesso("login-novo");
-  liberar();
-  await rejeitado;
-  assert.equal(obterTokenAcesso(), "login-novo");
-  definirLogoutEmAndamento(false);
+function sessao(id, token = id) {
+  return { user: { id }, access_token: token };
+}
+
+test("requisições usam o token renovado e o logout remove a credencial", async () => {
+  const headers = [];
+  api.defaults.adapter = async (config) => {
+    headers.push(config.headers.Authorization);
+    return resposta(config, []);
+  };
+  definirSessaoAcesso(sessao("conta", "original"));
+  await api.get("/animais");
+  definirSessaoAcesso(sessao("conta", "renovado"));
+  await api.get("/animais");
+  definirSessaoAcesso(null);
+  await api.get("/animais");
+  assert.deepEqual(headers, ["Bearer original", "Bearer renovado", undefined]);
 });
 
-test("requisições simultâneas compartilham uma rotação", async () => {
-  limparTokenAcesso();
-  let chamadas = 0;
+test("renovação da mesma conta não invalida requisições em trânsito", async () => {
+  definirSessaoAcesso(sessao("conta", "original"));
+  let liberar;
+  api.defaults.adapter = (config) => new Promise((resolve) => {
+    liberar = () => resolve(resposta(config, ["resultado"]));
+  });
+  const emTransito = api.get("/animais");
+  definirSessaoAcesso(sessao("conta", "renovado"));
+  liberar();
+  assert.deepEqual((await emTransito).data, ["resultado"]);
+});
+
+test("401 da API não chama o refresh legado", async () => {
+  const chamadas = [];
   api.defaults.adapter = async (config) => {
-    chamadas++;
-    return resposta(config, { token: "renovado" });
+    chamadas.push(config.url);
+    const response = { ...resposta(config, { codigo: "TOKEN_INVALIDO" }), status: 401 };
+    throw new axios.AxiosError("Inválido", axios.AxiosError.ERR_BAD_REQUEST, config, null, response);
   };
-  await Promise.all([renovarSessao(), renovarSessao(), renovarSessao()]);
-  assert.equal(chamadas, 1);
-  assert.equal(obterTokenAcesso(), "renovado");
+  await assert.rejects(api.get("/dashboard"), (erro) => erro.response?.status === 401);
+  assert.deepEqual(chamadas, ["/dashboard"]);
 });
 
 test("resposta de conta anterior é descartada", async () => {
@@ -51,7 +60,7 @@ test("resposta de conta anterior é descartada", async () => {
   const requisicao = api.get("/animais");
   const rejeitado = assert.rejects(requisicao, axios.isCancel);
   await iniciado;
-  definirTokenAcesso("outra-conta");
+  definirSessaoAcesso(sessao("outra-conta"));
   liberar();
   await rejeitado;
 });
@@ -73,10 +82,11 @@ test("paginação preserva filtros e não devolve lista truncada", async () => {
 
 test("paginação composta não mistura contas entre páginas", async () => {
   for (const nested of [false, true]) {
+    definirSessaoAcesso(sessao("conta anterior"));
     let chamadas = 0;
     const dados = ["conta anterior"];
     dados[Symbol.iterator] = function* () {
-      definirTokenAcesso("conta nova");
+      definirSessaoAcesso(sessao("conta nova"));
       yield "conta anterior";
     };
     api.defaults.adapter = async (config) => {
@@ -86,41 +96,4 @@ test("paginação composta não mistura contas entre páginas", async () => {
     await assert.rejects(nested ? api.getAllNested("/historico", "itens") : api.getAll("/animais"), axios.isCancel);
     assert.equal(chamadas, 1);
   }
-});
-
-test("cookie de outra conta não substitui silenciosamente a identidade ativa", async () => {
-  const events = [];
-  globalThis.window = { dispatchEvent: (event) => events.push(event.type) };
-  definirTokenAcesso("conta-1", 1);
-  api.defaults.adapter = async (config) => resposta(config, { token: "conta-2", usuario: { id: 2 } });
-  await assert.rejects(renovarSessao(), axios.isCancel);
-  assert.equal(obterTokenAcesso(), null);
-  assert.deepEqual(events, ["bovitrack:sessao-encerrada"]);
-  delete globalThis.window;
-});
-
-test('conta não verificada encerra sessão completa e endpoints de código não tentam refresh', async () => {
-  const events = [];
-  globalThis.window = { dispatchEvent: (event) => events.push(event.type) };
-  definirTokenAcesso('sessao-antiga', 1);
-  const calls=[];
-  api.defaults.adapter=async(config)=>{
-    calls.push(config.url);
-    const response={...resposta(config,{codigo:'EMAIL_NOT_VERIFIED'}),status:403};
-    throw new axios.AxiosError('Bloqueado',axios.AxiosError.ERR_BAD_REQUEST,config,null,response);
-  };
-  await assert.rejects(api.get('/dashboard'));
-  assert.equal(obterTokenAcesso(),null);
-  assert.deepEqual(events,['bovitrack:sessao-encerrada']);
-  assert.deepEqual(calls,['/dashboard']);
-  for (const path of ['/auth/email/verificar','/auth/email/reenviar']) {
-    api.defaults.adapter=async(config)=>{
-      calls.push(config.url);
-      const response={...resposta(config,{codigo:'VERIFICATION_CONTEXT_EXPIRED'}),status:401};
-      throw new axios.AxiosError('Expirado',axios.AxiosError.ERR_BAD_REQUEST,config,null,response);
-    };
-    await assert.rejects(api.post(path,{email:'fixture@example.test'}));
-  }
-  assert.ok(!calls.includes('/auth/refresh'));
-  delete globalThis.window;
 });

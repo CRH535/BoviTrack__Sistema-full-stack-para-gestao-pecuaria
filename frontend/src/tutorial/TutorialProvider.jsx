@@ -81,41 +81,30 @@ export function TutorialProvider({ children }) {
     if (!usuario || phaseRef.current !== PHASE_IDLE) return undefined;
 
     const persistedState = getTutorialState(usuario.id);
-    if (persistedState.status === "in_progress") {
-      const frame = requestAnimationFrame(() => {
-        rememberFocus();
-        setStepIndex(clampStep(persistedState.step));
-        changePhase("tour");
-      });
-      return () => cancelAnimationFrame(frame);
-    }
+    const retomando = persistedState.status === "in_progress";
 
-    if (persistedState.status !== "never_started" || location.pathname !== "/") {
+    if (!retomando && (persistedState.status !== "never_started" || location.pathname !== "/")) {
       return undefined;
     }
 
-    let cancelled = false;
     let frame = 0;
-    const waitForDashboard = () => {
-      if (cancelled) return;
-      const transitionActive = document.documentElement.classList.contains(
-        "black-hole-transition-active",
-      );
-      const dashboardReady = document.querySelector('[data-tour="dashboard"]');
+    const aguardarInterface = () => {
+      const destino = document.querySelector(retomando ? ".app-shell" : '[data-tour="dashboard"]');
+      const carregamento = document.querySelector(".carregamento-painel");
+      const carregamentoVisivel = carregamento && getComputedStyle(carregamento).visibility === "visible";
+      const transicaoAtiva = document.documentElement.classList.contains("black-hole-transition-active");
 
-      if (!transitionActive && dashboardReady) {
+      if (destino && !carregamentoVisivel && !transicaoAtiva) {
         rememberFocus();
-        changePhase("welcome");
+        if (retomando) setStepIndex(clampStep(persistedState.step));
+        changePhase(retomando ? "tour" : "welcome");
         return;
       }
-      frame = requestAnimationFrame(waitForDashboard);
+      frame = requestAnimationFrame(aguardarInterface);
     };
 
-    frame = requestAnimationFrame(waitForDashboard);
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(frame);
-    };
+    frame = requestAnimationFrame(aguardarInterface);
+    return () => cancelAnimationFrame(frame);
   }, [
     changePhase,
     getTutorialState,

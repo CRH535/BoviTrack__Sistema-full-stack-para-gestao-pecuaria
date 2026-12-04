@@ -1,9 +1,8 @@
 import Button from "../components/ui/Button";
 import { useEffect, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import DashboardConteudo from "../components/dashboard/DashboardConteudo";
 import api from "../services/api";
-
-import { useBlackHoleTransition } from "../transitions/useBlackHoleTransition";
 
 const resumoInicial = {
   propriedades: 0,
@@ -26,7 +25,7 @@ function Dashboard() {
   const [erro, setErro] = useState("");
   const [carregamentoConcluido, setCarregamentoConcluido] = useState(false);
   const [tentativa, setTentativa] = useState(0);
-  const { sinalizarDestinoPronto } = useBlackHoleTransition();
+  const concluirEntrada = useOutletContext();
 
   useEffect(() => {
     let componenteAtivo = true;
@@ -49,6 +48,7 @@ function Dashboard() {
       } finally {
         if (componenteAtivo) {
           setCarregamentoConcluido(true);
+          concluirEntrada();
         }
       }
     }
@@ -59,13 +59,7 @@ function Dashboard() {
       componenteAtivo = false;
       controller.abort();
     };
-  }, [tentativa]);
-
-  useEffect(() => {
-    if (carregamentoConcluido) {
-      sinalizarDestinoPronto("dashboard");
-    }
-  }, [carregamentoConcluido, sinalizarDestinoPronto]);
+  }, [concluirEntrada, tentativa]);
 
   if (!carregamentoConcluido) {
     return (

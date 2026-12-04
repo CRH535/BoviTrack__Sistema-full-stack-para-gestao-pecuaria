@@ -9,14 +9,14 @@ Este é o documento principal do projeto. Configurações completas ficam nos `.
 | Local | Responsabilidade |
 | --- | --- |
 | `frontend/` | SPA em React 19, React Router, Axios e Vite 8. |
-| `backend/` | API Node.js/Express 5, CommonJS, JWT e driver `pg`. `app.js` exporta o Express; `server.js` inicia o servidor local. |
+| `backend/` | API Node.js/Express 5, Supabase Auth e driver `pg`. `app.js` exporta o Express; `server.js` inicia o servidor local. |
 | `backend/database/` | Configuração PostgreSQL, contexto RLS, schema, migrations e rollbacks. |
 | `scripts/` | Testes isolados, homologação, backup e operações de release. |
 | `release/maintenance/` | API de manutenção utilizada no corte de produção. |
 | `.github/workflows/ci.yml` | Validação automática com PostgreSQL próprio. |
 | `design/fontes-originais/`, `documentos-originais/` | Originais visuais e documentos de referência; não substituem os assets da aplicação. |
 
-Fluxo: navegador → API Express → PostgreSQL local ou hospedado no Supabase. A API não tem prefixo global `/api`. Supabase Auth e Data API não fazem parte da autenticação da aplicação. O clima usa Open-Meteo e depende de disponibilidade externa.
+O navegador autentica no Supabase Auth e envia o token de acesso à API Express, que valida a identidade com o próprio Supabase. O PostgreSQL armazena os dados de negócio. A API usa rotas sem prefixo global, e o clima usa Open-Meteo.
 
 Não há pacote npm na raiz. Os exemplos abaixo partem da raiz do checkout e usam PowerShell. Use Node.js 24 e os lockfiles versionados; as versões exatas das dependências estão nos manifests e locks.
 
@@ -29,7 +29,7 @@ Copy-Item backend/.env.example backend/.env
 Copy-Item frontend/.env.example frontend/.env
 ```
 
-Copie os exemplos somente quando os `.env` de destino ainda não existirem. Edite as credenciais e prepare o banco antes de iniciar a API. Os exemplos não provisionam usuários SQL, migrations ou segredos.
+Copie os exemplos somente quando os `.env` de destino ainda não existirem. Configure o Supabase Auth e mantenha uma configuração PostgreSQL válida para a inicialização do pool. O login e `GET /auth/me` funcionam mesmo com o PostgreSQL indisponível.
 
 Em dois terminais:
 
@@ -49,6 +49,8 @@ Frontend — `frontend/.env`:
 
 ```dotenv
 VITE_API_URL=http://localhost:3000
+VITE_SUPABASE_URL=https://SEU_PROJETO.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_SUA_CHAVE
 ```
 
 Use a URL base da API, sem `/api` nem barra final. Todo `VITE_*` fica visível no bundle: nunca coloque segredos nesse prefixo.
@@ -58,29 +60,24 @@ Backend — valores de referência para um PostgreSQL **local já provisionado**
 ```dotenv
 NODE_ENV=development
 PORT=3000
+SUPABASE_URL=https://SEU_PROJETO.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_SUA_CHAVE
+SUPABASE_SECRET_KEY=sb_secret_SOMENTE_NO_BACKEND
 DATABASE_URL=postgresql://LOGIN_DOMINIO:SENHA_CODIFICADA@127.0.0.1:5432/bovitrack
-DATABASE_AUTH_URL=postgresql://LOGIN_AUTH:SENHA_CODIFICADA@127.0.0.1:5432/bovitrack
-DB_RLS_CONTEXT_KEY=CHAVE_HEXADECIMAL_DE_64_CARACTERES
 DB_SSL=disable
 FRONTEND_URL=http://localhost:5173
-JWT_SECRET=SUBSTITUA_POR_SEGREDO_ALEATORIO_DE_PELO_MENOS_32_BYTES
-JWT_ACCESS_EXPIRES_IN=15m
-JWT_REFRESH_EXPIRES_IN=7d
-JWT_ISSUER=bovitrack-api
-JWT_AUDIENCE=bovitrack-web
-COOKIE_SECURE=false
-COOKIE_SAME_SITE=lax
-EMAIL_VERIFICATION_REQUIRED=false
 ALLOW_TEST_DB_WRITES=false
 ```
 
-Os placeholders não são valores utilizáveis. `DB_RLS_CONTEXT_KEY` é uma chave aleatória de 32 bytes em hexadecimal, igual à provisionada no schema privado e independente de JWT e do pepper de e-mail. Codifique caracteres especiais das senhas nas URIs. `DATABASE_URL` prevalece sobre as opções legadas `DB_*`.
+Copie a URL e a chave publicável do mesmo projeto Supabase para os dois arquivos. A administração do Supabase exibe esses valores em **Connect** ou **API Keys**. Use uma conta existente em **Authentication → Users** para testar o login. Codifique caracteres especiais das senhas nas URIs. `DATABASE_URL` prevalece sobre as opções legadas `DB_*`.
 
 Consulte [backend/.env.example](backend/.env.example) para pool, timeouts, CORS, fuso, remetente e demais opções. `ADMIN_*` pertence ao provisionamento administrativo; não deve ser usado pelo runtime hospedado. `migrate:auth` pode atualizar a senha de um administrador já existente: revise o script e o destino antes de executá-lo.
 
-## Banco de dados e RLS
+## Banco de dados legado e RLS
 
-A autorização combina regras do backend com RLS no PostgreSQL. O login de domínio deve ser membro de `bovitrack_runtime`; o de autenticação, de `bovitrack_auth_runtime`. Ambos devem ser restritos, sem `SUPERUSER`, `BYPASSRLS` ou privilégios administrativos. O contexto assinado é instalado por transação **no mesmo cliente `pg`** que executa as consultas. Não substitua esse fluxo por consultas soltas no pool.
+As instruções desta seção servem apenas para manutenção da instalação legada. Para uma instalação com Supabase Auth, use a seção [Conectar a API ao schema Supabase Auth](#conectar-a-api-ao-schema-supabase-auth).
+
+Na instalação legada, o login de domínio é membro de `bovitrack_runtime` e o de autenticação, de `bovitrack_auth_runtime`. Ambos devem ser restritos, sem `SUPERUSER`, `BYPASSRLS` ou privilégios administrativos. O contexto assinado é instalado por transação no mesmo cliente `pg` que executa as consultas.
 
 Os relacionamentos de negócio usam IDs inteiros. Propriedades e vacinas têm vínculo direto ao usuário; registros dependentes herdam o escopo. Novas tabelas e operações precisam preservar autorização, isolamento, parentesco e integridade de exclusão.
 
@@ -119,15 +116,16 @@ Esses comandos consultam o banco configurado. Confira o destino antes de executa
 
 ## Sessões e verificação de e-mail
 
-Senhas usam `bcryptjs`. O JWT de acesso fica somente em memória; renovação usa cookie HttpOnly e sessões persistidas, com rotação/revogação. Preserve as verificações de perfil, ownership, CSRF, origem, limites de requisições e campos permitidos. O cadastro público cria `usuario`; operações administrativas são autorizadas no backend.
+O login usa `signInWithPassword`. O SDK persiste a sessão no navegador, restaura a conta ao recarregar e renova o token. O logout encerra a sessão local e remove o bearer usado pela interface. Um token de acesso já emitido pode continuar válido até expirar. `GET /auth/me` devolve `{ usuario: { id, email } }`, com o UUID verificado por `supabase.auth.getUser(token)`.
 
-`EMAIL_VERIFICATION_REQUIRED=false` é o padrão do código. Nessa política, contas pendentes podem cadastrar, entrar e renovar a sessão; seu estado real não é alterado e esses fluxos não enviam códigos automaticamente. A API e `bovitrack_seg.configuracao_email.obrigatoria` precisam concordar: divergência bloqueia autenticação com 503. O frontend consulta `GET /auth/config`; não há flag Vite independente.
+O cadastro público e a edição da própria conta usam o SDK Supabase Auth. Configure o provedor de email e a URL de redirecionamento `http://localhost:5173/login` nas opções de Auth do projeto de desenvolvimento. O administrador do BoviTrack é identificado por `app_metadata.bovitrack_perfil = "admin"`, definido exclusivamente por um operador autorizado. Cada sessão usa o UUID do Supabase como ator e mantém os IDs numéricos para os registros de negócio.
 
-Para exigir verificação, prepare remetente/domínio e chave Resend válidos, `EMAIL_FROM`, `EMAIL_VERIFICATION_PEPPER` independente com pelo menos 32 bytes e prova real de recebimento. O remetente de desenvolvimento `resend.dev` tem destinatários restritos e não comprova entrega para usuários externos. Defina recuperação de acesso e comunicação para contas antigas, incluindo o administrador. Não marque contas como verificadas artificialmente.
+### Conectar a API ao schema Supabase Auth
 
-A troca de política exige manutenção e mudança coordenada da configuração administrativa SQL e da variável da API, seguida de validação. Ligar a obrigatoriedade pode revogar sessões pendentes durante o refresh; desligá-la não restaura sessões já revogadas. Não precisa desativar RLS nem remover desafios para alternar essa política.
-
-Quando habilitado, o fluxo usa código de seis dígitos, validade de dez minutos, até cinco tentativas e cooldown de sessenta segundos. O ticket restrito de trinta minutos fica em memória e é enviado por `X-Email-Verification` para `POST /auth/email/verificar` ou `/auth/email/reenviar`; não serve como Bearer token. Código, ticket, e-mail e credenciais não devem ir à URL, storage ou logs. Após verificar, o usuário faz novo login.
+1. Em um projeto novo, rode [recriar-bovitrack-auth.sql](backend/database/supabase/recriar-bovitrack-auth.sql) no SQL Editor. Se as 11 tabelas já foram instaladas por esse script, prossiga para a etapa seguinte.
+2. Rode [conectar-api-auth.sql](backend/database/supabase/conectar-api-auth.sql). A API assume a role `bovitrack_api` em cada transação, com o UUID, a sessão verificada e o perfil vigente. Ela centraliza as escritas para preservar as validações de negócio. A role `authenticated` da Data API perde o acesso direto a essas tabelas.
+3. Use a URI do **Session pooler** em `backend/.env`, com a senha PostgreSQL e sem parâmetros SSL na URI. Configure `DB_SSL=verify-full` e a CA oficial do Supabase em `DB_SSL_CA_PATH` ou `DB_SSL_CA_BASE64`. Use um login dedicado, sem privilégios administrativos, autorizado a assumir `bovitrack_api`.
+4. Use `SUPABASE_SECRET_KEY` exclusivamente no backend para criação, edição e ativação de contas pelo administrador. Para testar o fluxo de confirmação real de e-mail, use as configurações de entrega do projeto de desenvolvimento.
 
 ## Testes e build
 
@@ -137,30 +135,28 @@ Verificações sem banco de dados:
 npm run lint --prefix frontend
 npm test --prefix frontend
 npm run build --prefix frontend
+npm run test:auth:supabase --prefix backend
 node scripts/test-isolated.cjs offline
 node scripts/test-isolation.cjs
 ```
 
 O build inclui os testes de ícones, imports e caixa dos assets para Linux/Vercel. A saída fica em `frontend/dist/`; `npm run preview --prefix frontend` apenas a visualiza localmente.
 
+`test:auth:supabase` usa o Express e o SDK reais, com Auth simulado e PostgreSQL indisponível. A integração abaixo usa o schema Supabase, o PostgreSQL real e um Auth local simulado.
+
 Para integração e Playwright, prepare um PostgreSQL **local e exclusivo para testes**, com permissão de criar bancos e roles. Ajuste a senha e a porta do exemplo ao cluster dedicado:
 
 ```powershell
 $env:BOVITRACK_TEST_POSTGRES_URL = 'postgresql://postgres:SENHA_DE_TESTE@127.0.0.1:55432/postgres'
-node scripts/test-isolated.cjs integration
-node scripts/test-isolated.cjs email-flag
 Push-Location frontend
 npx playwright install chromium
 Pop-Location
-node scripts/test-isolated.cjs all
-$env:BOVITRACK_TEST_EMAIL_REQUIRED = 'false'
-node scripts/test-isolated.cjs e2e email-optional.spec.js
-$env:BOVITRACK_TEST_EMAIL_REQUIRED = $null
+node scripts/test-supabase-isolated.cjs
 ```
 
-`all` inclui integração e E2E com obrigatoriedade ativa por padrão; `email-flag` cobre as duas políticas e transições. O runner recusa URLs fora de loopback, sem aceitar query/hash; cria banco e logins temporários e os remove ao terminar. Interrupção forçada pode deixar recursos para revisão manual. Resend é simulado: aprovação local não prova entrega real. Não execute suítes avulsas que gravam dados contra produção nem habilite `ALLOW_TEST_DB_WRITES` nesse ambiente.
+O runner recusa conexões fora de loopback, cria um banco descartável e valida RLS, sessão revogada e o fluxo de login, cadastro de propriedade e logout no navegador. As suítes históricas `all`, `email-flag` e `e2e` em `scripts/test-isolated.cjs` usam os contratos antigos de autenticação.
 
-Playwright usa API `3005` e Vite `5175`, sem reutilizar servidores existentes. Saídas: `frontend/test-results/` e `frontend/playwright-report/`. O CI em [.github/workflows/ci.yml](.github/workflows/ci.yml) executa lint, build, auditorias e testes em PostgreSQL próprio. Para verificar dependências, use `npm audit --prefix backend` e `npm audit --prefix frontend`; não aplique correções forçadas sem revisar o impacto. O override de `minimatch` está no manifest frontend e deve ser reavaliado ao atualizar seus consumidores.
+O CI em [.github/workflows/ci.yml](.github/workflows/ci.yml) executa lint, build, auditorias e testes em PostgreSQL próprio. Para verificar dependências, use `npm audit --prefix backend` e `npm audit --prefix frontend`. O override de `minimatch` está no manifest frontend e deve ser reavaliado ao atualizar seus consumidores.
 
 ## Interface e manutenção
 
@@ -178,8 +174,8 @@ Valores financeiros são agregados em centavos e os períodos seguem `APP_TIMEZO
 | Vercel frontend | Root Directory `frontend`, build `npm run build`, saída `dist`; rewrites da SPA em `frontend/vercel.json`. |
 | Banco remoto | Logins separados de domínio/auth; runtime via Transaction pooler, normalmente `6543`, com pool pequeno; administração/dumps por Direct ou Session pooler, normalmente `5432`. Use os dados do projeto correto. |
 | TLS | `DB_SSL=verify-full` e CA confiável por `DB_SSL_CA_PATH` ou `DB_SSL_CA_BASE64`. Não misture parâmetros SSL da URI com opções conflitantes de configuração. |
-| Sessão e origem | `NODE_ENV=production`, `FRONTEND_URL` com origens HTTPS explícitas, `COOKIE_SECURE=true`; `COOKIE_SAME_SITE=none` para cross-site. Testar restrições de cookies dos navegadores. |
-| Segredos | JWT aleatório com pelo menos 32 bytes; chave RLS independente, logins restritos e política de e-mail coerente com SQL. Nenhuma credencial administrativa no runtime ou no frontend. |
+| Sessão e origem | `NODE_ENV=production`, `FRONTEND_URL` com origens HTTPS explícitas e o mesmo projeto Supabase Auth nos dois runtimes. |
+| Segredos | Chave RLS independente, logins restritos e segredo dos tickets de e-mail legado quando habilitado. Mantenha credenciais administrativas fora do runtime e do frontend. |
 
 Mudanças em `VITE_API_URL` exigem novo build. Mudanças de variáveis no serviço exigem novo deployment. Preserve `.vercelignore`, inclusive a exceção que inclui `frontend/tests/icons.test.js` no prebuild. Não versionar `.env`, dumps, DPAPI, backups, tokens ou dados pessoais. Segredos expostos precisam de rotação coordenada.
 

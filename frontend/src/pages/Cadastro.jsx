@@ -2,7 +2,6 @@ import Button from "../components/ui/Button";
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
-import api from "../services/api";
 import PasswordInput from "../components/PasswordInput";
 import Marca from "../components/Marca";
 
@@ -13,7 +12,7 @@ function Cadastro() {
   const [confirmarSenha, setConfirmarSenha] = useState("");
   const [mensagem, setMensagem] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const { autenticado, carregando, iniciarVerificacao } = useAuth();
+  const { autenticado, carregando, cadastrar } = useAuth();
   const navigate = useNavigate();
 
   if (!carregando && autenticado) {
@@ -51,21 +50,17 @@ function Cadastro() {
     setEnviando(true);
 
     try {
-      const resposta = await api.post("/auth/cadastro", {
+      const entrou = await cadastrar({
         nome: nomeLimpo,
         email: emailLimpo,
         senha,
       });
 
-      if (resposta.data.verificacao) {
-        iniciarVerificacao(emailLimpo, resposta.data.verificacao);
-        navigate('/verificar-email', { replace: true });
-      } else {
-        navigate('/login', { replace: true, state: { mensagem: resposta.data.mensagem } });
-      }
+      if (entrou) navigate("/", { replace: true });
+      else navigate("/login", { replace: true, state: { mensagem: "Confira seu email para confirmar o cadastro." } });
     } catch (erro) {
       setMensagem(
-        erro.response?.data?.mensagem ||
+        erro.message ||
           "Não foi possível criar sua conta. Tente novamente.",
       );
     } finally {

@@ -1,0 +1,109 @@
+.carregamento-painel {
+  --carregamento-fundo: var(--background);
+  --carregamento-brilho: var(--accent);
+  position: fixed;
+  z-index: 6500;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 1.5rem;
+  padding-bottom: 3rem;
+  background:
+    radial-gradient(ellipse at 50% 39%,
+      color-mix(in srgb, var(--accent) 15%, transparent), transparent 55%),
+    var(--carregamento-fundo);
+  color: var(--text);
+  text-align: center;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration) ease-out, visibility 0s var(--duration);
+}
+
+:root[data-theme="dark"] .carregamento-painel {
+  --carregamento-fundo: color-mix(in srgb, var(--background) 20%, black);
+  --carregamento-brilho: var(--chart-line);
+}
+
+.carregamento-painel--ativo {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transition: none;
+}
+
+.carregamento-painel__conteudo {
+  display: grid;
+  justify-items: center;
+  gap: clamp(0.75rem, 2.7svh, 1.75rem);
+  width: min(100%, 34rem);
+}
+
+.carregamento-painel__emblema {
+  /* A marca oficial tem 640 × 179 px, com o emblema nos primeiros 176 px. */
+  height: clamp(5rem, min(24svh, 34vw), 14rem);
+  aspect-ratio: 176 / 179;
+  overflow: hidden;
+}
+
+.carregamento-painel__emblema img {
+  display: block;
+  width: auto;
+  max-width: none;
+  height: 100%;
+}
+
+.carregamento-painel__marca {
+  font-size: clamp(2.5rem, 7vw, 6rem);
+  font-weight: var(--weight-bold);
+  line-height: 1.05;
+}
+
+.carregamento-painel p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: clamp(1rem, 2.2vw, 2rem);
+  line-height: var(--line-height);
+}
+
+.carregamento-painel__linha {
+  position: relative;
+  overflow: hidden;
+  width: min(90%, clamp(15rem, 29vw, 30rem));
+  height: clamp(0.25rem, 1.2svh, 0.625rem);
+  margin-top: clamp(0.5rem, 2svh, 1.25rem);
+  border-radius: 100vmax;
+  background: color-mix(in srgb, var(--carregamento-brilho) 32%, var(--carregamento-fundo));
+}
+
+.carregamento-painel__linha::after {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 38%;
+  border-radius: inherit;
+  background: radial-gradient(ellipse, var(--carregamento-brilho), transparent 72%);
+  content: "";
+  animation: brilho-carregamento 1.6s linear infinite;
+  animation-play-state: paused;
+}
+
+.carregamento-painel--ativo .carregamento-painel__linha::after {
+  animation-play-state: running;
+}
+
+@keyframes brilho-carregamento {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(265%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carregamento-painel {
+    transition: none;
+  }
+
+  .carregamento-painel__linha::after {
+    left: 31%;
+    animation: none;
+  }
+}

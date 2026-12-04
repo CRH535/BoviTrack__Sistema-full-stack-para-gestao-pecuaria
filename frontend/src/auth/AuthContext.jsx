@@ -1,184 +1,101 @@
 import { useEffect, useRef, useState } from "react";
-import api, {
-  definirLogoutEmAndamento,
-  definirTokenAcesso,
-  limparTokenAcesso,
-  obterTokenAcesso,
-  obterGeracaoSessao,
-  renovarSessao,
-} from "../services/api";
+import { definirSessaoAcesso } from "../services/api";
+import { chaveSessaoSupabase, supabase } from "./supabase";
 import AuthContext from "./auth-context";
-
-const CANAL_AUTH = "bovitrack-auth";
-const CHAVE_EVENTO_AUTH = "bovitrack_auth_event";
-const CHAVE_LOGOUT_PENDENTE = "bovitrack_logout_pending";
-
-function lerStorage(chave) {
-  try { return localStorage.getItem(chave); } catch { return null; }
-}
-
-function salvarStorage(chave, valor) {
-  try {
-    if (valor === null) localStorage.removeItem(chave);
-    else localStorage.setItem(chave, valor);
-  } catch { /* O estado da sessão continua em memória. */ }
-}
 
 export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(null);
-  const [carregando, setCarregando] = useState(true);
-  const [verificacaoPendente, setVerificacaoPendente] = useState(null);
-  const [verificacaoEmailObrigatoria, setVerificacaoEmailObrigatoria] = useState(null);
-  const canalRef = useRef(null);
+  const [carregando, setCarregando] = useState(Boolean(supabase));
+  const logoutVisual = useRef(false);
 
   useEffect(() => {
-    let ativo = true;
-    const encerrarLocalmente = () => {
-      limparTokenAcesso();
-      if (!ativo) return;
-      setUsuario(null);
-      setVerificacaoPendente(null);
+    if (!supabase) return;
+    const atualizarSessao = (sessao) => {
+      if (logoutVisual.current) return;
+      definirSessaoAcesso(sessao);
+      const conta = sessao?.user;
+      setUsuario(conta ? {
+        id: conta.id,
+        email: conta.email,
+        nome: (typeof conta.user_metadata?.nome === "string" && conta.user_metadata.nome.trim().slice(0, 120)) || conta.email || "Conta BoviTrack",
+        perfil: conta.app_metadata?.bovitrack_perfil === "admin" ? "admin" : "usuario",
+        created_at: conta.created_at,
+      } : null);
       setCarregando(false);
     };
 
-    const canal = "BroadcastChannel" in window ? new BroadcastChannel(CANAL_AUTH) : null;
-    canalRef.current = canal;
-    if (canal) canal.onmessage = (evento) => {
-      if (evento.data?.tipo === "logout") encerrarLocalmente();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_evento, sessao) => atualizarSessao(sessao),
+    );
+    const receberRemocaoDaSessao = (evento) => {
+      if (evento.key === chaveSessaoSupabase && evento.newValue === null) atualizarSessao(null);
     };
-    const receberStorage = (evento) => {
-      if (evento.key === CHAVE_EVENTO_AUTH && evento.newValue) encerrarLocalmente();
-    };
-    window.addEventListener("bovitrack:sessao-encerrada", encerrarLocalmente);
-    window.addEventListener("storage", receberStorage);
+    window.addEventListener("storage", receberRemocaoDaSessao);
 
-    async function restaurarSessao() {
-      const geracao = obterGeracaoSessao();
-      const vigente = () => ativo && geracao === obterGeracaoSessao();
-      try {
-        const config = await api.get('/auth/config', { ignorarRenovacao: true });
-        if (vigente()) {
-          setVerificacaoEmailObrigatoria(config.data.verificacaoEmailObrigatoria);
-          if (config.data.verificacaoEmailObrigatoria === false) setVerificacaoPendente(null);
-        }
-        if (lerStorage(CHAVE_LOGOUT_PENDENTE)) {
-          await api.post("/auth/logout", null, { ignorarRenovacao: true });
-          if (vigente()) {
-            salvarStorage(CHAVE_LOGOUT_PENDENTE, null);
-            encerrarLocalmente();
-          }
-          return;
-        }
-        await renovarSessao();
-        const resposta = await api.get("/auth/me");
-        if (vigente()) setUsuario(resposta.data.usuario);
-      } catch (erro) {
-        if (!vigente()) return;
-        if (![400, 401, 403].includes(erro.response?.status)) {
-          console.error("Não foi possível restaurar a sessão");
-        }
-        encerrarLocalmente();
-      } finally {
-        if (vigente()) setCarregando(false);
-      }
-    }
-
-    restaurarSessao();
     return () => {
-      ativo = false;
-      window.removeEventListener("bovitrack:sessao-encerrada", encerrarLocalmente);
-      window.removeEventListener("storage", receberStorage);
-      canal?.close();
+      subscription.unsubscribe();
+      window.removeEventListener("storage", receberRemocaoDaSessao);
     };
   }, []);
 
-  function avisarOutrasAbas() {
-    canalRef.current?.postMessage({ tipo: "logout" });
-    salvarStorage(CHAVE_EVENTO_AUTH, String(Date.now()));
-    salvarStorage(CHAVE_EVENTO_AUTH, null);
-  }
-
   async function login(email, senha) {
-    limparTokenAcesso();
-    definirLogoutEmAndamento(false);
-    let resposta;
-    try {
-      resposta = await api.post("/auth/login", { email, senha });
-    } catch (erro) {
-      if (erro.response?.data?.codigo === 'EMAIL_NOT_VERIFIED' && erro.response.data.verificacao) {
-        iniciarVerificacao(email, erro.response.data.verificacao);
-      }
-      throw erro;
-    }
-    salvarStorage(CHAVE_LOGOUT_PENDENTE, null);
-    // O cookie é compartilhado entre abas. Um login novo invalida as interfaces
-    // antigas antes que possam renovar a sessão usando a outra conta.
-    avisarOutrasAbas();
-    definirTokenAcesso(resposta.data.token, resposta.data.usuario.id);
-    setUsuario(resposta.data.usuario);
-    setVerificacaoPendente(null);
-    setCarregando(false);
+    if (!supabase) throw new Error("Conexão com o Supabase Auth ainda não configurada");
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password: senha,
+    });
+    if (error?.code === "invalid_credentials") throw new Error("Email ou senha inválidos");
+    if (error?.code === "email_not_confirmed") throw new Error("Confirme seu email antes de entrar");
+    if (error?.status === 429) throw new Error("Muitas tentativas. Aguarde antes de tentar novamente");
+    if (error) throw new Error("Não foi possível entrar. Tente novamente.");
   }
 
   async function logout({ manterInterface = false } = {}) {
-    setVerificacaoPendente(null);
-    const token = obterTokenAcesso();
-    definirLogoutEmAndamento(true);
-    limparTokenAcesso();
-    avisarOutrasAbas();
-    salvarStorage(CHAVE_LOGOUT_PENDENTE, "1");
+    logoutVisual.current = manterInterface;
+    definirSessaoAcesso(null);
+    if (!manterInterface) setUsuario(null);
+    if (!supabase) return;
 
     try {
-      await api.post("/auth/logout", null, {
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      });
-      salvarStorage(CHAVE_LOGOUT_PENDENTE, null);
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) throw error;
     } catch {
-      // A sessão local já foi encerrada e não é reativada por uma falha de rede.
-      console.error("Não foi possível confirmar o logout no servidor");
-    } finally {
-      if (!manterInterface) {
-        setUsuario(null);
-        definirLogoutEmAndamento(false);
-      }
+      // Uma falha no servidor não deve restaurar a sessão após recarregar.
+      try { localStorage.removeItem(chaveSessaoSupabase); } catch { /* Armazenamento indisponível. */ }
+      console.error("Não foi possível confirmar o logout no Supabase");
     }
-  }
-
-  async function logoutTodosDispositivos() {
-    definirLogoutEmAndamento(true);
-    try {
-      await api.post("/auth/logout-all");
-    } catch (erro) {
-      definirLogoutEmAndamento(false);
-      throw erro;
-    }
-    salvarStorage(CHAVE_LOGOUT_PENDENTE, null);
-    limparTokenAcesso();
-    avisarOutrasAbas();
-    setUsuario(null);
-    definirLogoutEmAndamento(false);
   }
 
   function finalizarLogoutVisual() {
     setUsuario(null);
-    definirLogoutEmAndamento(false);
+    logoutVisual.current = false;
   }
 
-  function atualizarUsuario(usuarioAtualizado) {
-    setUsuario(usuarioAtualizado);
+  async function cadastrar({ nome, email, senha }) {
+    if (!supabase) throw new Error("Conexão com o Supabase Auth ainda não configurada");
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim().toLowerCase(),
+      password: senha,
+      options: { data: { nome }, emailRedirectTo: `${window.location.origin}/login` },
+    });
+    if (error?.status === 429) throw new Error("Muitas tentativas. Aguarde antes de tentar novamente");
+    if (error?.code === "weak_password") throw new Error("A senha não atende aos requisitos de segurança");
+    if (error) throw new Error("Não foi possível criar sua conta. Tente novamente.");
+    return Boolean(data.session);
   }
 
-  function iniciarVerificacao(email, dados) {
-    limparTokenAcesso();
-    setUsuario(null);
-    setVerificacaoEmailObrigatoria(true);
-    // Contexto restrito apenas em memória: sem URL, localStorage ou senha.
-    setVerificacaoPendente({ email: email.trim().toLowerCase(), ...dados,
-      reenviarEm: Date.now() + (Number(dados.retryAfter) || 0) * 1000 });
-  }
-
-  function concluirVerificacao() {
-    setVerificacaoPendente(null);
+  async function atualizarConta(nome, email) {
+    const nomeLimpo = nome.trim();
+    const emailLimpo = email.trim().toLowerCase();
+    if (!nomeLimpo || nomeLimpo.length > 120 || emailLimpo.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLimpo)) {
+      throw new Error("Informe um nome e um email válidos");
+    }
+    const alterouEmail = emailLimpo !== usuario.email;
+    const atributos = { data: { nome: nomeLimpo } };
+    if (alterouEmail) atributos.email = emailLimpo;
+    const { data, error } = await supabase.auth.updateUser(atributos, { emailRedirectTo: `${window.location.origin}/login` });
+    if (error) throw new Error("Não foi possível atualizar sua conta. Confira o email e tente novamente.");
+    return { nome: nomeLimpo, email: data.user.email, confirmarEmail: alterouEmail && data.user.email !== emailLimpo };
   }
 
   return (
@@ -187,14 +104,10 @@ export function AuthProvider({ children }) {
       autenticado: Boolean(usuario),
       carregando,
       login,
+      cadastrar,
       logout,
-      logoutTodosDispositivos,
       finalizarLogoutVisual,
-      atualizarUsuario,
-      verificacaoPendente,
-      verificacaoEmailObrigatoria,
-      iniciarVerificacao,
-      concluirVerificacao,
+      atualizarConta,
     }}>
       {children}
     </AuthContext.Provider>

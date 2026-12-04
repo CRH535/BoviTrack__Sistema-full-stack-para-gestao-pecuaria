@@ -1,25 +1,32 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { Link, Outlet, useLocation, useMatch, useNavigate, useOutletContext } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
 import { useBlackHoleTransition } from "../transitions/useBlackHoleTransition";
 import AppSidebar from "./AppSidebar";
 import IconeImagem from "./IconeImagem";
 
+function ConteudoRota() {
+  const concluirEntrada = useOutletContext();
+  const painel = Boolean(useMatch("/"));
+
+  useEffect(() => {
+    if (!painel) concluirEntrada();
+  }, [concluirEntrada, painel]);
+
+  return <Outlet context={concluirEntrada} />;
+}
+
 export default function LayoutApp() {
   const { usuario, logout, finalizarLogoutVisual } = useAuth();
-  const location = useLocation();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const [menu, setMenu] = useState(false);
   const [busca, setBusca] = useState("");
   const fechar = useCallback(() => setMenu(false), []);
   const {
     iniciarTransicao,
-    sinalizarDestinoPronto,
     sinalizarOperacaoConcluida,
   } = useBlackHoleTransition();
-  useEffect(() => {
-    sinalizarDestinoPronto("route");
-  }, [location.pathname, sinalizarDestinoPronto]);
   async function sair() {
     if (!iniciarTransicao("/login", { aguardarOperacao: true })) return;
     await logout({ manterInterface: true });
@@ -94,7 +101,12 @@ export default function LayoutApp() {
           </Link>
         </header>
         <main id="conteudo-principal" className="page-content" tabIndex={-1}>
-          <Outlet />
+          <Suspense
+            key={pathname}
+            fallback={<p className="session-loading inline-loading" role="status">Carregando tela...</p>}
+          >
+            <ConteudoRota />
+          </Suspense>
         </main>
       </section>
     </div>

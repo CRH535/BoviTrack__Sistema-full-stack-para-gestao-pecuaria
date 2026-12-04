@@ -7,7 +7,7 @@ import VoltarInicio from "../components/VoltarInicio";
 import api from "../services/api";
 
 function MinhaConta() {
-  const { usuario, atualizarUsuario, logout } = useAuth();
+  const { usuario, atualizarConta, logout } = useAuth();
   const navigate = useNavigate();
   const [editando, setEditando] = useState(false);
   const [nome, setNome] = useState(usuario.nome || "");
@@ -34,24 +34,15 @@ function MinhaConta() {
     setSalvando(true);
 
     try {
-      const resposta = await api.put("/usuarios/me", { nome, email });
-      if (resposta.data.usuario.email !== usuario.email ||
-          (resposta.data.verificacaoEmailObrigatoria && resposta.data.usuario.email_verificado === false)) {
-        await logout();
-        navigate('/login', { replace: true, state: { mensagem: resposta.data.verificacaoEmailObrigatoria
-          ? 'E-mail alterado. Entre novamente para verificar o novo endereço.'
-          : 'E-mail alterado. Entre novamente com o novo endereço.' } });
-        return;
-      }
-      atualizarUsuario(resposta.data.usuario);
-      setNome(resposta.data.usuario.nome);
-      setEmail(resposta.data.usuario.email);
-      setMensagem(resposta.data.mensagem);
+      const conta = await atualizarConta(nome, email);
+      setNome(conta.nome);
+      setEmail(conta.email);
+      setMensagem(conta.confirmarEmail ? "Confira seus emails para confirmar a troca de endereço." : "Conta atualizada com sucesso!");
       setEditando(false);
     } catch (erroRequisicao) {
       setErro(true);
       setMensagem(
-        erroRequisicao.response?.data?.mensagem || "Erro ao atualizar conta",
+        erroRequisicao.message || "Erro ao atualizar conta",
       );
     } finally {
       setSalvando(false);

@@ -21,6 +21,7 @@
     "migrate:security": "node scripts/run-security-migrations.js",
     "migrate:users": "node scripts/migrate-users.js",
     "test": "node tests/auth-permissions.js",
+    "test:auth:supabase": "node --test tests/supabase-auth.js",
     "test:milk": "node tests/milk-production.js",
     "test:bezerros": "node tests/calf-management.js",
     "test:bezerros:integration": "node tests/calf-management-integration.js",
@@ -40,6 +41,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",

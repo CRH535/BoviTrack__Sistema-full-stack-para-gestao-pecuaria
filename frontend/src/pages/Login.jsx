@@ -15,8 +15,9 @@ function Login() {
     Boolean(location.state?.mensagem),
   );
   const [enviando, setEnviando] = useState(false);
-  const { autenticado, carregando, login, verificacaoPendente } = useAuth();
-  const { iniciarTransicao, sinalizarDestinoPronto, transicaoAtiva } =
+  const [destinoLogin, setDestinoLogin] = useState("/");
+  const { autenticado, carregando, login } = useAuth();
+  const { sinalizarDestinoPronto, transicaoAtiva } =
     useBlackHoleTransition();
 
   useEffect(() => {
@@ -24,9 +25,8 @@ function Login() {
   }, [sinalizarDestinoPronto]);
 
   if (!carregando && autenticado && !enviando && !transicaoAtiva) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={destinoLogin} replace />;
   }
-  if (!carregando && verificacaoPendente) return <Navigate to="/verificar-email" replace />;
 
   async function entrar(evento) {
     evento.preventDefault();
@@ -37,9 +37,9 @@ function Login() {
 
     try {
       await login(email, senha);
-      iniciarTransicao(location.state?.from?.pathname || "/");
+      setDestinoLogin(location.state?.from?.pathname || "/");
     } catch (erro) {
-      setMensagem(erro.response?.data?.mensagem || "Erro ao realizar login");
+      setMensagem(erro.message || "Erro ao realizar login");
     } finally {
       setEnviando(false);
     }

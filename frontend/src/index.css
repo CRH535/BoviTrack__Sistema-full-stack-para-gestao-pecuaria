@@ -1283,7 +1283,7 @@ hr {
   }
 }
 
-.inline-loading {
+.session-loading.inline-loading {
   min-height: 260px;
   background: transparent;
 }

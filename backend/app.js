@@ -4,12 +4,12 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const pool = require("./database/pool");
+const { transacao } = require("./database/contextoRls");
+const { registrarErro } = require("./utils/log");
 const { criarConfiguracaoCors } = require("./config/cors");
 const { autenticar } = require("./middleware/autenticacao");
 const { contextoRequisicao } = require("./middleware/contextoRequisicao");
 const { rotaNaoEncontrada, tratarErros } = require("./middleware/erros");
-const authRoutes = require("./routes/authRoutes");
-const verificacaoEmailRoutes = require("./routes/verificacaoEmailRoutes");
 const usuariosRoutes = require("./routes/usuariosRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 const propriedadesRoutes = require("./routes/propriedadesRoutes");
@@ -54,8 +54,26 @@ app.get("/", (req, res) => {
   res.json({ status: "ok" });
 });
 
-app.use(authRoutes);
-app.use(verificacaoEmailRoutes);
+app.get("/health/ready", async (req, res) => {
+  try {
+    await transacao(pool, async (cliente) => {
+      await cliente.query("SET LOCAL ROLE bovitrack_api");
+      const { rows: [estado] } = await cliente.query(
+        "SELECT row_security_active('public.propriedades'::regclass) AS rls",
+      );
+      if (!estado.rls) throw new Error("RLS indisponível para a API");
+      await cliente.query("SELECT id FROM public.propriedades LIMIT 1");
+    });
+    res.json({ status: "ready" });
+  } catch (erro) {
+    registrarErro("api_indisponivel", erro, req);
+    res.status(503).json({ status: "unavailable" });
+  }
+});
+
+app.get("/auth/me", autenticar, (req, res) => {
+  res.json({ usuario: req.identidade });
+});
 app.use(autenticar);
 app.use(usuariosRoutes);
 app.use(dashboardRoutes);

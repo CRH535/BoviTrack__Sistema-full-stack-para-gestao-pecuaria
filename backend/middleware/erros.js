@@ -20,6 +20,9 @@ function tratarErros(erro, req, res, next) {
   }
 
   const status = Number.isInteger(erro?.status) ? erro.status : 500;
+  if (erro?.codigo === "SESSAO_INVALIDA") {
+    return res.status(401).json({ mensagem: erro.message, codigo: erro.codigo });
+  }
   if (status >= 500) registrarErro("erro_nao_tratado", erro, req);
 
   res.status(status).json({

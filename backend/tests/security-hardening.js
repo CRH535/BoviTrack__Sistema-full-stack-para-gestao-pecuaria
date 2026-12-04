@@ -125,20 +125,15 @@ function respostaFake() {
     assert.equal(cliente.listenerCount('error'), 0);
   });
 
-  await teste("produção falha com segredo fraco, access token longo e TLS inseguro", () => {
+  await teste("produção valida TLS e o segredo do ticket legado quando habilitado", () => {
     const base = {
       NODE_ENV: "production",
       DATABASE_URL: "postgresql://user:pass@db.example.com/postgres?sslmode=verify-full",
       DATABASE_AUTH_URL: "postgresql://auth:pass@db.example.com/postgres?sslmode=verify-full",
       DB_RLS_CONTEXT_KEY: "a".repeat(64),
       JWT_SECRET: "uma-chave-realmente-forte-com-mais-de-trinta-e-dois-bytes-2026",
-      JWT_ACCESS_EXPIRES_IN: "15m",
-      JWT_REFRESH_EXPIRES_IN: "7d",
       JWT_ISSUER: "bovitrack-api",
-      JWT_AUDIENCE: "bovitrack-web",
       FRONTEND_URL: "https://bovitrack.example",
-      COOKIE_SECURE: "true",
-      COOKIE_SAME_SITE: "none",
       RESEND_API_KEY: 're_fake_test_only', EMAIL_VERIFICATION_PEPPER: 'p'.repeat(48), EMAIL_VERIFICATION_REQUIRED: 'true',
     };
     assert.doesNotThrow(() => validarAmbiente(base));
@@ -146,13 +141,25 @@ function respostaFake() {
     assert.throws(() => validarAmbiente({ ...base, DB_RLS_CONTEXT_KEY: "" }));
     assert.throws(() => validarAmbiente({ ...base, RESEND_API_KEY: '' }));
     assert.throws(() => validarAmbiente({ ...base, EMAIL_VERIFICATION_PEPPER: '' }));
-    assert.doesNotThrow(() => validarAmbiente({ ...base, EMAIL_VERIFICATION_REQUIRED: 'false', RESEND_API_KEY: '', EMAIL_VERIFICATION_PEPPER: '' }));
+    assert.doesNotThrow(() => validarAmbiente({ ...base, EMAIL_VERIFICATION_REQUIRED: 'false', RESEND_API_KEY: '', EMAIL_VERIFICATION_PEPPER: '', JWT_SECRET: '' }));
     for (const invalido of ['1','0','yes','FALSE','']) assert.throws(() => validarAmbiente({ ...base, EMAIL_VERIFICATION_REQUIRED: invalido }));
     assert.throws(() => validarAmbiente({ ...base, JWT_SECRET: "fraco" }));
-    assert.throws(() => validarAmbiente({ ...base, JWT_ACCESS_EXPIRES_IN: "8h" }));
-    assert.throws(() => validarAmbiente({ ...base, JWT_REFRESH_EXPIRES_IN: "365d" }));
     assert.throws(() => validarAmbiente({ ...base, DATABASE_URL: "postgresql://user:pass@db.example.com/postgres?sslmode=require" }));
     assert.throws(() => criarConfiguracaoPorUrl("postgresql://u:p@db.example.com/postgres", { sslMode: "require", producao: true }));
+  });
+
+  await teste("produção com Supabase Auth valida sua configuração e TLS sem credenciais legadas", () => {
+    const base = {
+      NODE_ENV: "production",
+      SUPABASE_URL: "https://projeto.supabase.co",
+      SUPABASE_PUBLISHABLE_KEY: "sb_publishable_fixture",
+      FRONTEND_URL: "https://bovitrack.example",
+      DATABASE_URL: "postgresql://runtime:pass@db.example.com/postgres?sslmode=verify-full",
+    };
+    assert.doesNotThrow(() => validarAmbiente(base));
+    assert.throws(() => validarAmbiente({ ...base, SUPABASE_URL: "http://projeto.supabase.co" }));
+    assert.throws(() => validarAmbiente({ ...base, SUPABASE_PUBLISHABLE_KEY: "sb_secret_fixture" }));
+    assert.throws(() => validarAmbiente({ ...base, DATABASE_URL: "postgresql://runtime:pass@db.example.com/postgres?sslmode=require" }));
   });
 
   await teste("CSRF bloqueia origem estranha e aceita a allowlist exata", () => {
@@ -257,18 +264,8 @@ function respostaFake() {
     }
   });
 
-  await teste("frontend mantém JWT só em memória e restaura a sessão por refresh + me", () => {
-    const apiFonte = fs.readFileSync(path.join(__dirname, "../../frontend/src/services/api.js"), "utf8");
-    const authFonte = fs.readFileSync(path.join(__dirname, "../../frontend/src/auth/AuthContext.jsx"), "utf8");
+  await teste("frontend aplica a política de segurança do conteúdo", () => {
     const vercel = JSON.parse(fs.readFileSync(path.join(__dirname, "../../frontend/vercel.json"), "utf8"));
-
-    assert.doesNotMatch(apiFonte, /localStorage\.setItem\([^\n]*(token|jwt)/i);
-    assert.doesNotMatch(apiFonte, /sessionStorage|indexedDB/i);
-    assert.match(apiFonte, /let tokenAcesso = null/);
-    assert.match(apiFonte, /withCredentials: true/);
-    assert.match(apiFonte, /renovacaoEmAndamento/);
-    assert.match(authFonte, /await renovarSessao\(\)[\s\S]*api\.get\("\/auth\/me"\)/);
-    assert.match(authFonte, /BroadcastChannel/);
 
     const headers = vercel.headers.flatMap((regra) => regra.headers || []);
     const csp = headers.find((header) => header.key === "Content-Security-Policy")?.value || "";

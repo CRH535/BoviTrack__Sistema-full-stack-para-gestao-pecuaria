@@ -49,7 +49,7 @@ router.get("/propriedades", rotaComBanco(async (req, res, cliente, responder) =>
               u.nome AS proprietario_nome,
               u.email AS proprietario_email
          FROM propriedades p
-         LEFT JOIN usuarios u
+         LEFT JOIN bovitrack_app.contas u
            ON $1 = 'admin'
           AND u.id = p.usuario_id
         WHERE ($1 = 'admin' OR p.usuario_id = $2)
@@ -87,7 +87,7 @@ router.get("/propriedades/:id", rotaComBanco(async (req, res, cliente, responder
               u.nome AS proprietario_nome,
               u.email AS proprietario_email
          FROM propriedades p
-         LEFT JOIN usuarios u
+         LEFT JOIN bovitrack_app.contas u
            ON $2 = 'admin'
           AND u.id = p.usuario_id
         WHERE p.id = $1

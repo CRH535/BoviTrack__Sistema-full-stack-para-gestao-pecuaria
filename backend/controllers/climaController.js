@@ -1,4 +1,4 @@
-const { comAtor, identidadeDaRequisicao } = require("../database/contextoRls");
+const { comAtor, comAtorSupabase, identidadeDaRequisicao } = require("../database/contextoRls");
 const climaService = require("../services/climaService");
 const { ErroClima } = require("../services/openMeteoService");
 const { registrarErro } = require("../utils/log");
@@ -12,7 +12,10 @@ function criarConsultarClima({ banco, buscarClima = climaService.buscarClimaDaPr
           WHERE id = $1 AND ($2 = 'admin' OR usuario_id = $3)`,
         [req.params.id, req.usuario.perfil, req.usuario.id],
       );
-      const resultado = banco ? await consultar(banco) : await comAtor(identidadeDaRequisicao(req), consultar);
+      let resultado;
+      if (banco) resultado = await consultar(banco);
+      else if (req.identidade) resultado = await comAtorSupabase(req, consultar);
+      else resultado = await comAtor(identidadeDaRequisicao(req), consultar);
       propriedade = resultado.rows[0];
       if (!propriedade) return res.status(404).json({ mensagem: "Propriedade não encontrada" });
       const clima = await buscarClima(propriedade);

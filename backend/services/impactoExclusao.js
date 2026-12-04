@@ -1,4 +1,5 @@
 const { converterId } = require("../utils/validacoes");
+const { UUID } = require("./supabaseAuth");
 
 function criarErroHttp(mensagem, status = 400) {
   const erro = new Error(mensagem);
@@ -305,12 +306,16 @@ async function obterImpactoExclusaoUsuario(
   usuarioId,
   opcoes = {},
 ) {
-  const id = normalizarId(usuarioId, "Usuário");
+  const usaSupabase = UUID.test(usuarioId);
+  const id = usaSupabase ? usuarioId : normalizarId(usuarioId, "Usuário");
   const sufixoBloqueio = opcoes.bloquear ? " FOR UPDATE" : "";
+  const buscaConta = usaSupabase
+    ? opcoes.bloquear
+      ? "SELECT * FROM bovitrack_app.conta_para_exclusao($1)"
+      : "SELECT id, nome, email, perfil FROM bovitrack_app.contas WHERE id = $1"
+    : `SELECT id, nome, email, perfil FROM usuarios WHERE id = $1${sufixoBloqueio}`;
   const usuarioResultado = await executor.query(
-    `SELECT id, nome, email, perfil
-       FROM usuarios
-      WHERE id = $1${sufixoBloqueio}`,
+    buscaConta,
     [id],
   );
 
@@ -390,6 +395,14 @@ async function obterImpactoExclusaoUsuario(
     grupos.push(grupoVacinacoes);
   }
   adicionarSemDuplicar(grupoVacinacoes, vacinacoesPorVacina.rows);
+
+  if (usaSupabase) {
+    const { rows: [contagem] } = await executor.query("SELECT bovitrack_app.contar_sessoes($1) AS sessoes", [id]);
+    grupos.push(criarGrupo("sessoes_auth", "Sessões de acesso", Array.from(
+      { length: contagem.sessoes }, (_, indice) => ({ id: indice + 1 }),
+    )));
+    return montarImpacto("usuario", usuario, grupos);
+  }
 
   const { rows: [contagem] } = opcoes.contarSessoes
     ? await opcoes.contarSessoes(executor, id)
@@ -515,7 +528,6 @@ async function executarExclusaoUsuario(executor, usuarioId) {
     ],
     ["vacinas", "DELETE FROM vacinas WHERE usuario_id = $1"],
     ["propriedades", "DELETE FROM propriedades WHERE usuario_id = $1"],
-    ["usuarios", "DELETE FROM usuarios WHERE id = $1"],
   ];
 
   for (const [chave, sql] of operacoes) {
@@ -523,11 +535,18 @@ async function executarExclusaoUsuario(executor, usuarioId) {
     exclusoes[chave] = resultado.rowCount;
   }
 
+  if (UUID.test(usuarioId)) {
+    const { rows: [resultado] } = await executor.query("SELECT bovitrack_app.remover_conta($1) AS removida", parametros);
+    exclusoes.usuarios = resultado.removida ? 1 : 0;
+  } else {
+    exclusoes.usuarios = (await executor.query("DELETE FROM usuarios WHERE id = $1", parametros)).rowCount;
+  }
+
   return exclusoes;
 }
 
 async function excluirUsuarioComDados(usuarioId, cliente) {
-  const id = normalizarId(usuarioId, "Usuário");
+  const id = UUID.test(usuarioId) ? usuarioId : normalizarId(usuarioId, "Usuário");
   const impacto = await obterImpactoExclusaoUsuario(cliente, id, {
     bloquear: true,
   });

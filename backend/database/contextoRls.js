@@ -2,6 +2,7 @@ const { createHmac } = require("node:crypto");
 const pool = require("./pool");
 const { verificacaoEmailObrigatoria } = require('../config/email');
 const { conferirPoliticaEmail } = require('../middleware/politicaEmail');
+const { UUID } = require('../services/supabaseAuth');
 
 async function transacao(banco, executar) {
   const cliente = await banco.connect();
@@ -73,6 +74,24 @@ function identidadeDaRequisicao(req) {
   return { id: req.usuario.id, perfil: req.usuario.perfil, sessionId: req.autenticacao.sessionId };
 }
 
+async function comAtorSupabase(req, executar, { finalidade = "dominio" } = {}) {
+  const { id, perfil } = req.usuario;
+  const { sessionId, autenticadoEm } = req.autenticacao;
+  if (!UUID.test(id) || !UUID.test(sessionId || "")) throw erroSessao();
+
+  return transacao(pool, async (cliente) => {
+    await cliente.query("SET LOCAL ROLE bovitrack_api");
+    await cliente.query(
+      `SELECT pg_catalog.set_config('search_path', 'pg_catalog, public, pg_temp', true),
+              pg_catalog.set_config('request.jwt.claims', $1, true)`,
+      [JSON.stringify({ sub: id, perfil, session_id: sessionId, autenticado_em: autenticadoEm, finalidade })],
+    );
+    const { rows: [ator] } = await cliente.query("SELECT id, perfil FROM bovitrack_app.ator_atual()");
+    if (ator?.id !== id || ator?.perfil !== perfil) throw erroSessao();
+    return executar(cliente, ator);
+  });
+}
+
 function rotaComBanco(handler, opcoes) {
   return async (req, res, next) => {
     let resposta;
@@ -81,11 +100,13 @@ function rotaComBanco(handler, opcoes) {
     };
     const cancelar = new Error("A rota retornou um erro");
     try {
-      await comAtor(identidadeDaRequisicao(req), async (cliente) => {
+      const executar = async (cliente) => {
         await handler(req, res, cliente, responder);
         if (!resposta) throw new Error("Rota sem resposta");
         if (resposta.status >= 400) throw cancelar;
-      }, opcoes);
+      };
+      if (req.identidade) await comAtorSupabase(req, executar, opcoes);
+      else await comAtor(identidadeDaRequisicao(req), executar, opcoes);
     } catch (erro) {
       if (erro === cancelar) return res.status(resposta.status).json(resposta.corpo);
       if (erro.codigo === "SESSAO_INVALIDA") {
@@ -98,4 +119,4 @@ function rotaComBanco(handler, opcoes) {
   };
 }
 
-module.exports = { assinarContexto, comAtor, identidadeDaRequisicao, rotaComBanco, transacao };
+module.exports = { assinarContexto, comAtor, comAtorSupabase, identidadeDaRequisicao, rotaComBanco, transacao };

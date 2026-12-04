@@ -42,13 +42,10 @@ jobs:
       - run: npm run lint --prefix frontend
       - run: npm run build --prefix frontend
       - run: node scripts/test-isolated.cjs offline
+      - run: npm run test:auth:supabase --prefix backend
       - run: node scripts/test-isolation.cjs
       - run: npm audit --audit-level=high --prefix backend
       - run: npm audit --audit-level=high --prefix frontend
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
-      - run: node scripts/test-isolated.cjs all
-      - run: node scripts/test-isolated.cjs email-flag
-      - run: node scripts/test-isolated.cjs e2e email-optional.spec.js
-        env:
-          BOVITRACK_TEST_EMAIL_REQUIRED: 'false'
+      - run: node scripts/test-supabase-isolated.cjs

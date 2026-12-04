@@ -1,75 +1,51 @@
-const { comAtor } = require("../database/contextoRls");
-const { verificarTokenAcesso } = require("../services/sessoes");
+const { UUID, obterSupabaseAuth, serializarConta } = require("../services/supabaseAuth");
 const { registrarErro } = require("../utils/log");
 
+function obterDadosSessao(token, usuarioId) {
+  // Chame somente após a confirmação do token no Supabase Auth.
+  try {
+    const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
+    if (payload.sub !== usuarioId || !UUID.test(payload.session_id || "")) return {};
+    const metodos = Array.isArray(payload.amr) ? payload.amr : [];
+    const instantes = metodos.filter((item) => item?.method === "password" && Number.isSafeInteger(item.timestamp));
+    return { sessionId: payload.session_id, autenticadoEm: Math.max(0, ...instantes.map((item) => item.timestamp)) };
+  } catch {
+    return {};
+  }
+}
+
 async function autenticar(req, res, next) {
-  const authorization = req.headers.authorization;
-
-  if (!/^Bearer\s+/i.test(authorization || "")) {
-    return res
-      .status(401)
-      .json({ mensagem: "Token de autenticação não informado" });
-  }
-
-  const token = authorization.replace(/^Bearer\s+/i, "").trim();
-
+  const token = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || "")?.[1];
   if (!token) {
-    return res
-      .status(401)
-      .json({ mensagem: "Token de autenticação não informado" });
-  }
-
-  let dados;
-
-  try {
-    dados = verificarTokenAcesso(token);
-  } catch (erro) {
-    if (erro.name === "TokenExpiredError") {
-      return res.status(401).json({
-        mensagem: "Token de autenticação expirado",
-        codigo: "TOKEN_EXPIRADO",
-      });
-    }
-
-    if (erro.name !== "JsonWebTokenError") registrarErro("jwt_invalido", erro, req);
-
-    return res.status(401).json({
-      mensagem: "Token de autenticação inválido",
-      codigo: "TOKEN_INVALIDO",
-    });
+    return res.status(401).json({ mensagem: "Token de autenticação não informado" });
   }
 
   try {
-    const usuarioId = Number(dados.sub);
-    if (!Number.isInteger(usuarioId) || usuarioId <= 0 || !dados.sid) {
+    const { data, error } = await obterSupabaseAuth().getUser(token);
+    if (error && ![400, 401, 403, 422].includes(error.status)) throw error;
+    if (error || !UUID.test(data?.user?.id || "") || data.user.is_anonymous) {
       return res.status(401).json({
-        mensagem: "Token de autenticação inválido",
+        mensagem: "Token de autenticação inválido ou expirado",
         codigo: "TOKEN_INVALIDO",
       });
     }
 
-    const ator = await comAtor({ id: usuarioId, sessionId: dados.sid }, (_, usuario) => usuario, { permitirPendente: true });
-    if (require('../config/email').verificacaoEmailObrigatoria() && ator.email_verificado !== true) {
-      return res.status(403).json({ codigo: 'EMAIL_NOT_VERIFIED', mensagem: 'Verifique seu e-mail. Entre novamente para continuar.' });
-    }
-    req.usuario = ator;
-    req.autenticacao = {
-      sessionId: dados.sid,
-      autenticadoEm: dados.auth_time,
-    };
+    req.usuario = serializarConta(data.user);
+    if (!req.usuario.ativo) return res.status(403).json({ mensagem: "Conta desativada" });
+    req.identidade = { id: req.usuario.id, email: req.usuario.email };
+    req.autenticacao = obterDadosSessao(token, req.usuario.id);
     next();
   } catch (erro) {
-    if (erro.codigo === 'EMAIL_POLICY_MISMATCH') return res.status(503).json({ codigo: 'AUTH_CONFIG_UNAVAILABLE', mensagem: 'Autenticacao temporariamente indisponivel' });
-    if (erro.codigo === "SESSAO_INVALIDA") {
-      return res.status(401).json({ mensagem: erro.message, codigo: erro.codigo });
-    }
-    registrarErro("validacao_sessao_falhou", erro, req);
-    return res.status(500).json({ mensagem: "Erro ao validar sessão" });
+    registrarErro("supabase_auth_indisponivel", erro, req);
+    return res.status(503).json({
+      mensagem: "Autenticação temporariamente indisponível",
+      codigo: "AUTH_UNAVAILABLE",
+    });
   }
 }
 
 function somenteAdmin(req, res, next) {
-  if (req.usuario.perfil !== "admin") {
+  if (req.usuario?.perfil !== "admin") {
     return res.status(403).json({ mensagem: "Acesso restrito ao administrador" });
   }
 
