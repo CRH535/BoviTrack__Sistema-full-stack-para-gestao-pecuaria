@@ -1,21 +1,20 @@
-# Graph Report - carregamento-bovitrack  (2026-12-04)
+# Graph Report - carregamento-bovitrack  (2026-12-05)
 
 ## Corpus Check
-- 263 files · ~230,283 words
-- Verdict: corpus is large enough that graph structure adds value.
+- cluster-only mode — file stats not available
 
 ## Summary
-- 1739 nodes · 3319 edges · 121 communities (108 shown, 8 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 156 edges (avg confidence: 0.85)
+- 1979 nodes · 3557 edges · 188 communities (121 shown, 49 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 154 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f2be9d97`
+- Built from commit: `68738d85`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- Configuracoes.jsx
+- PreferencesProvider.jsx
 - app.js
 - test-supabase-isolated.cjs
 - scripts
@@ -26,35 +25,35 @@
 - registrarErro
 - security-hardening.js
 - App.jsx
-- useFocoFormulario
-- vacinacoesRoutes.js
+- api.js
+- lotesRoutes.js
 - backend-regressions.js
-- backup-restore-homologacao.cjs
+- stage3-helpers.cjs
 - Desmamas.jsx
 - backup-production-readonly.cjs
 - validacoes.js
 - icons.test.js
-- Button.jsx
+- recriar-bovitrack-auth.sql
 - backend-regressions-integration.js
 - email-verification.js
 - Lotes
-- rehearse-legacy-upgrade.cjs
+- test-stage3-guards.cjs
 - What You Must Do When Invoked
-- config/email.js
+- impactoExclusao.js
 - calf-management.js
 - usuariosRoutes.js
 - graphify reference: extra exports and benchmark
 - migrate-auth.js
-- api.js
+- DashboardConteudo.jsx
 - Animais
 - Lucros
 - Usuarios
 - services/verificacaoEmail.js
 - email-feature-flag.js
-- lotesRoutes.js
+- Button.jsx
 - Despesas
 - contextoRls.js
-- production-admin-source.cjs
+- ControlePesagens.jsx
 - release-production.cjs
 - Vacinas
 - check-database.js
@@ -65,20 +64,20 @@
 - obterPoolAutenticacao
 - dependencies
 - prepare-supabase-homologacao.cjs
-- BoviTrack Login Hero Image
-- authRoutes.js
-- sessoes.js
+- Configuracoes.jsx
+- verificacaoEmailRoutes.js
+- 008_criar_pesagens_desmamas.sql
 - dependencies
-- stage3-helpers.cjs
+- criarConfiguracaoPorUrl
 - prepare-release-sources.cjs
-- pesagensRoutes.js
-- FichaAnimal
+- 015_rls_autenticacao.sql
+- rehearse-production-snapshot.cjs
 - vercel.json
-- Green B Leaf Brand Mark
-- receitasRoutes.js
-- auth-permissions.js
-- milk-production.js
-- ControleDesmama
+- check-supabase-homologacao.cjs
+- usuariosController.js
+- receitas.js
+- 014_rls_contexto.sql
+- config.js
 - propriedadesRoutes.js
 - rls-isolamento.js
 - graphify reference: query, path, explain
@@ -92,23 +91,23 @@
 - Q: Como adicionar o proprietário das propriedades somente para administradores no BoviTrack?
 - tests/clima.js
 - formatarDataSemFuso
-- receitas.js
+- Revisão de segurança e privacidade — 04/12/2026
 - Q: Quais componentes e estilos causam overflow e sobreposição no Dashboard do BoviTrack?
-- ConfirmacaoExclusao.jsx
+- csrf.js
 - transicoes.spec.js
-- calf-management-integration.js
+- authRoutes.js
 - MinhaConta
-- VerificarEmail
+- config/email.js
 - Q: Onde estão os campos de senha de Login, Cadastro e usuários?
 - test-isolated.cjs
-- app
+- conectar-api-auth.sql
 - maintenance/backend/package.json
 - backend/package.json
 - migrate-animal-lots.js
 - test-release-maintenance.cjs
-- test-isolation.cjs
+- atualizar-graphify.cjs
 - bovitrack.spec.js
-- verificacaoEmailRoutes.js
+- sessoes.js
 - backend/vercel.json
 - playwright.config.js
 - scripts
@@ -116,21 +115,75 @@
 - migrate-milk-production.js
 - email-optional.spec.js
 - migrate-refresh-sessions.js
-- csrf.js
+- test-isolation.cjs
 - ui-interactions.spec.js
 - navigation-images.spec.js
 - icon-search.spec.js
 - Propriedades
 - final-flows.spec.js
 - frontend/package.json
-- bancoFixture.js
+- 001_schema_bovitrack.sql
 - pool.js
 - migrate-animals.js
 - migrate-calf-management.js
+- 016_rls_verificacao_email.sql
 - Lucros.jsx
 - @playwright/test
 - @types/react-dom
 - globals
+- migrate-integrity.js
+- public.validar_parentesco_animais
+- receitasRoutes.js
+- 009_seguranca_sessoes_rate_limit.sql
+- 013_verificacao_email.sql
+- 020_estrutura_email_sem_revogar_sessoes.sql
+- animais_lotes
+- producoes_leiteiras
+- public.sessoes_refresh
+- public.producoes_leiteiras
+- FichaAnimal
+- propriedades
+- vacinas
+- animais
+- public.animais
+- public.animais_lotes
+- public.desmamas
+- public.despesas
+- public.limites_requisicao
+- public.lotes
+- public.pesagens
+- public.producoes_leiteiras
+- public.propriedades
+- public.receitas
+- public.sessoes_refresh
+- public.sessoes_refresh_usados
+- public.usuarios
+- public.vacinacoes
+- public.vacinas
+- public.verificacoes_email
+- public.animais
+- public.animais_lotes
+- public.desmamas
+- public.despesas
+- public.limites_requisicao
+- public.lotes
+- public.pesagens
+- public.producoes_leiteiras
+- public.propriedades
+- public.receitas
+- public.sessoes_refresh
+- public.sessoes_refresh_usados
+- public.usuarios
+- public.vacinacoes
+- public.vacinas
+- despesas
+- Vacinacoes
+- ListaAnimais
+- registrarEvento
+- digest
+- producoesLeiteirasRoutes.js
+- reachable
+- Favicon BoviTrack — cabeça bovina
 
 ## God Nodes (most connected - your core abstractions)
 1. `Button()` - 38 edges
@@ -141,29 +194,29 @@
 6. `criarConfiguracaoPorUrl()` - 25 edges
 7. `api` - 25 edges
 8. `main()` - 24 edges
-9. `converterId()` - 23 edges
-10. `useAuth()` - 23 edges
+9. `useAuth()` - 23 edges
+10. `converterId()` - 23 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `inspecionar()` --calls--> `criarConfiguracaoPorUrl()`  [EXTRACTED]
-  scripts/check-supabase-homologacao.cjs → backend/database/config.js
 - `main()` --calls--> `criarConfiguracaoPorUrl()`  [EXTRACTED]
   scripts/configure-production-vercel.cjs → backend/database/config.js
-- `configuracaoAdmin()` --calls--> `criarConfiguracaoPorUrl()`  [EXTRACTED]
-  scripts/prepare-supabase-homologacao.cjs → backend/database/config.js
 - `source()` --calls--> `criarConfiguracaoPorUrl()`  [EXTRACTED]
   scripts/production-admin-source.cjs → backend/database/config.js
 - `main()` --calls--> `criarConfiguracaoPorUrl()`  [EXTRACTED]
   scripts/release-production.cjs → backend/database/config.js
+- `inspecionar()` --calls--> `criarConfiguracaoPorUrl()`  [EXTRACTED]
+  scripts/check-supabase-homologacao.cjs → backend/database/config.js
+- `configuracaoAdmin()` --calls--> `criarConfiguracaoPorUrl()`  [EXTRACTED]
+  scripts/prepare-supabase-homologacao.cjs → backend/database/config.js
 
 ## Import Cycles
 - None detected.
 
-## Communities (121 total, 8 thin omitted)
+## Communities (188 total, 49 thin omitted)
 
-### Community 0 - "Configuracoes.jsx"
+### Community 0 - "PreferencesProvider.jsx"
 Cohesion: 0.06
-Nodes (39): Configuracoes, AuthContext, AuthProvider(), logout(), reautenticar(), chaveSessaoSupabase, supabase, IconeConfiguracoes() (+31 more)
+Nodes (37): App(), AuthContext, AuthProvider(), logout(), reautenticar(), chaveSessaoSupabase, supabase, obterElementosFocaveis() (+29 more)
 
 ### Community 1 - "app.js"
 Cohesion: 0.07
@@ -178,8 +231,8 @@ Cohesion: 0.06
 Nodes (32): scripts, db:check, db:check:deletions, db:check:security, migrate:animal-lots, migrate:animals, migrate:auth, migrate:bezerros (+24 more)
 
 ### Community 4 - "desmamasRoutes.js"
-Cohesion: 0.10
-Nodes (20): {
+Cohesion: 0.09
+Nodes (24): {
   buscarAnimalPermitido,
   buscarLoteCompativel,
   buscarMaeCompativel,
@@ -193,7 +246,7 @@ Nodes (20): {
   normalizarTextoOpcional,
   normalizarNumeroFinito,
   idOpcionalInformado,
-}, express, { registrarErro }, { rotaComBanco }, router, { sincronizarPesoAtual }, { validarParametroId } (+12 more)
+}, express, { registrarErro }, { rotaComBanco }, router, { sincronizarPesoAtual }, { validarParametroId } (+16 more)
 
 ### Community 5 - "devDependencies"
 Cohesion: 0.12
@@ -208,8 +261,8 @@ Cohesion: 0.25
 Nodes (12): ControleLeiteiro(), abrirNovoRegistro(), aplicarIntervalo(), aplicarPeriodo(), atualizarControleLeiteiro(), carregarHistorico(), carregarResumo(), excluirProducao() (+4 more)
 
 ### Community 8 - "registrarErro"
-Cohesion: 0.09
-Nodes (30): { criarUsuarioComum }, { registrarEvento, registrarErro }, responderCadastroOpcional(), responderCadastroPendente(), responderCriacaoUsuario(), verificacao, { VERIFICACAO_EMAIL, verificacaoEmailObrigatoria }, MENSAGENS (+22 more)
+Cohesion: 0.17
+Nodes (12): MENSAGENS, reenviarCodigo(), { registrarErro }, { validarCamposPermitidos }, verificacao, { VERIFICACAO_EMAIL: config }, verificarCodigo(), express (+4 more)
 
 ### Community 9 - "security-hardening.js"
 Cohesion: 0.11
@@ -226,40 +279,47 @@ Nodes (16): { app }, assert, { consumirLimite }, {
 }, { exigirAutenticacaoRecente }, fs (+8 more)
 
 ### Community 10 - "App.jsx"
-Cohesion: 0.09
-Nodes (20): App(), Cadastro, Dashboard, FichaAnimal, Login, Producao, Usuarios, AdminRoute() (+12 more)
+Cohesion: 0.08
+Nodes (26): Animais, Cadastro, Despesas, FichaAnimal, Login, Lotes, MinhaConta, Producao (+18 more)
 
-### Community 11 - "useFocoFormulario"
-Cohesion: 0.13
-Nodes (25): Animais, Despesas, Lotes, MinhaConta, Propriedades, Vacinacoes, Vacinas, ListaAnimais() (+17 more)
+### Community 11 - "api.js"
+Cohesion: 0.23
+Nodes (17): IlustracaoModulo(), imagens, ColecaoRegistros(), FormularioCadastro(), VoltarInicio(), direcionarFormulario(), useFocoFormulario(), useMensagem() (+9 more)
 
-### Community 12 - "vacinacoesRoutes.js"
-Cohesion: 0.15
-Nodes (12): { converterId }, validarParametroId(), { consultarClima }, express, router, { validarParametroId }, express, { normalizarPaginacao, responderPagina, validarCamposPermitidos, converterId, normalizarDataCalendario, normalizarTextoOpcional } (+4 more)
+### Community 12 - "lotesRoutes.js"
+Cohesion: 0.10
+Nodes (19): { converterId }, validarParametroId(), { consultarClima }, express, router, { validarParametroId }, { converterId, normalizarPaginacao, responderPagina, validarCamposPermitidos, normalizarTextoObrigatorio, normalizarTextoOpcional }, express (+11 more)
 
 ### Community 13 - "backend-regressions.js"
-Cohesion: 0.16
-Nodes (17): encerrarSessaoRefresh(), alterarAtivoUsuario(), bcrypt, criarErroValidacao(), criarUsuarioComum(), { excluirUsuarioComDados }, { obterPoolAutenticacao }, { validarCamposPermitidos } (+9 more)
+Cohesion: 0.17
+Nodes (15): alterarAtivoUsuario(), bcrypt, criarErroValidacao(), criarUsuarioComum(), { excluirUsuarioComDados }, { obterPoolAutenticacao }, { validarCamposPermitidos }, validarSenha() (+7 more)
 
-### Community 14 - "backup-restore-homologacao.cjs"
-Cohesion: 0.10
-Nodes (27): assert, { carregar, configuracaoAdmin, confirmarDestino }, { Client }, crypto, fs, main(), { output, pgBin, ident, createLocalDatabase, writeLocal, fingerprint, securitySnapshot, postgresEnv }, path (+19 more)
+### Community 14 - "stage3-helpers.cjs"
+Cohesion: 0.09
+Nodes (34): main(), assert, { carregar, configuracaoAdmin, confirmarDestino }, { Client }, crypto, fs, main(), { output, pgBin, ident, createLocalDatabase, writeLocal, fingerprint, securitySnapshot, postgresEnv } (+26 more)
 
 ### Community 15 - "Desmamas.jsx"
 Cohesion: 0.11
 Nodes (11): Desmamas, Pesagens, RegistroFichaNotice(), Desmamas(), ROTULOS_STATUS, ROTULOS_TIPO, STATUS, TIPOS (+3 more)
 
 ### Community 16 - "backup-production-readonly.cjs"
-Cohesion: 0.08
-Nodes (32): assert, { Client }, crypto, {
+Cohesion: 0.06
+Nodes (39): assert, { Client }, crypto, {
   dpapi,
   privateDirectory,
   savePrivate,
-}, fs, main(), output, path (+24 more)
+}, fs, output, path, {
+  pgBin,
+  postgresEnv,
+  fingerprint,
+  securitySnapshot,
+  ident,
+  root,
+} (+31 more)
 
 ### Community 17 - "validacoes.js"
-Cohesion: 0.11
-Nodes (37): {
+Cohesion: 0.09
+Nodes (47): prepararVerificacao(), {
   converterId,
   idOpcionalInformado,
   normalizarDataNascimento,
@@ -270,39 +330,42 @@ Nodes (37): {
   normalizarTextoObrigatorio,
   normalizarTextoOpcional,
   normalizarNumeroFinito,
-}, express, normalizarDadosAnimal(), { registrarErro }, { rotaComBanco }, router, { validarParametroId }, express (+29 more)
+}, express, normalizarDadosAnimal(), { registrarErro }, { rotaComBanco }, router, { validarParametroId } (+39 more)
 
 ### Community 18 - "icons.test.js"
 Cohesion: 0.18
 Nodes (7): check(), exactPath(), names, registry, root, sourceFiles, sourceRoot
 
-### Community 19 - "Button.jsx"
+### Community 19 - "recriar-bovitrack-auth.sql"
 Cohesion: 0.12
-Nodes (23): colunas, colunas, VacinacaoAnimal(), RESUMO_INICIAL, ROTULOS_TURNO, TURNOS, colunas, aliases (+15 more)
+Nodes (27): auth, animais_lotes_propriedade_consistente_trg, desmamas, desmamas_referencias_consistentes_trg, lotes_movimentacao_consistente_trg, pesagens, pesagens_referencias_consistentes_trg, public.animais (+19 more)
 
 ### Community 20 - "backend-regressions-integration.js"
-Cohesion: 0.18
-Nodes (15): { app }, assert, bcrypt, configuracaoUrl, confirmar(), { encerrarSessaoRefresh, renovarSessaoRefresh, hashToken }, esperarLocks(), { excluirUsuarioComDados } (+7 more)
+Cohesion: 0.17
+Nodes (19): encerrarSessaoRefresh(), hashToken(), renovarSessaoRefresh(), { app }, assert, bcrypt, configuracaoUrl, confirmar() (+11 more)
 
 ### Community 21 - "email-verification.js"
-Cohesion: 0.09
-Nodes (22): VERIFICACAO_EMAIL, templateVerificacaoEmail(), criarEmailService(), enviar(), enviarVerificacao(), { Resend }, { templateVerificacaoEmail }, { VERIFICACAO_EMAIL, obterConfiguracaoEmail } (+14 more)
+Cohesion: 0.10
+Nodes (15): templateVerificacaoEmail(), allowResend(), { app }, assert, { criarSessaoRefresh, criarTokenAcesso, hashToken }, crypto, emailService, jwt (+7 more)
 
 ### Community 22 - "Lotes"
 Cohesion: 0.31
 Nodes (8): Lotes(), adicionarAnimalAoLote(), carregarAnimaisDoLote(), gerenciarAnimais(), limparFormulario(), recarregarLotes(), removerAnimalDoLote(), salvarLote()
 
-### Community 23 - "rehearse-legacy-upgrade.cjs"
-Cohesion: 0.10
-Nodes (27): assert, crypto, fs, main(), {output,createLocalDatabase,writeLocal,attestLocal}, path, {applyMigration}, assert (+19 more)
+### Community 23 - "test-stage3-guards.cjs"
+Cohesion: 0.07
+Nodes (37): app, assert, crypto, fs, main(), {output,createLocalDatabase,writeLocal,attestLocal}, path, assert (+29 more)
 
 ### Community 24 - "What You Must Do When Invoked"
 Cohesion: 0.08
 Nodes (24): For /graphify add and --watch, For /graphify query, For the commit hook and native CLAUDE.md integration, For --update and --cluster-only, /graphify, Honesty Rules, Interpreter guard for subcommands, Part A - Structural extraction for code files (+16 more)
 
-### Community 25 - "config/email.js"
-Cohesion: 0.29
-Nodes (7): configuracao, dotenv, DURACOES, { obterConfiguracaoEmail, verificacaoEmailObrigatoria }, validarAmbiente(), obterConfiguracaoEmail(), verificacaoEmailObrigatoria()
+### Community 25 - "impactoExclusao.js"
+Cohesion: 0.20
+Nodes (21): executar(), {
+  obterImpactoExclusaoPropriedade,
+  obterImpactoExclusaoUsuario,
+}, pool, VERIFICACOES_ORFAOS, adicionarSemDuplicar(), agregarGrupos(), buscarPropriedadeAutorizada(), consultarRegistrosDaPropriedade() (+13 more)
 
 ### Community 26 - "calf-management.js"
 Cohesion: 0.32
@@ -314,8 +377,8 @@ Nodes (9): calcularGMD(), calcularIdadeEmDias(), calcularP205(), dataUtc(), mont
 } (+1 more)
 
 ### Community 27 - "usuariosRoutes.js"
-Cohesion: 0.06
-Nodes (52): autenticar(), exigirAutenticacaoRecente(), obterDadosSessao(), { registrarErro }, somenteAdmin(), { UUID, obterSupabaseAuth, serializarConta }, conferirSessao(), excluirConta() (+44 more)
+Cohesion: 0.10
+Nodes (26): autenticar(), exigirAutenticacaoRecente(), obterDadosSessao(), { registrarErro }, somenteAdmin(), { UUID, obterSupabaseAuth, serializarConta }, conferirSessao(), { excluirUsuarioComDados, obterImpactoExclusaoUsuario } (+18 more)
 
 ### Community 28 - "graphify reference: extra exports and benchmark"
 Cohesion: 0.22
@@ -325,9 +388,9 @@ Nodes (8): graphify reference: extra exports and benchmark, Step 6b - Wiki (only
 Cohesion: 0.25
 Nodes (8): bcrypt, email, executar(), fs, lerMigracao(), nome, path, pool
 
-### Community 30 - "api.js"
-Cohesion: 0.19
-Nodes (12): ClimaDashboard(), ClimaPropriedade(), DashboardConteudo(), moeda(), Dashboard(), resumoInicial, api, API_URL (+4 more)
+### Community 30 - "DashboardConteudo.jsx"
+Cohesion: 0.17
+Nodes (11): Dashboard, ClimaDashboard(), ClimaPropriedade(), DashboardConteudo(), moeda(), Distribuicao(), Dashboard(), resumoInicial (+3 more)
 
 ### Community 31 - "Animais"
 Cohesion: 0.38
@@ -343,15 +406,15 @@ Nodes (9): Usuarios(), abrirExclusaoUsuario(), alterarSituacao(), excluirUsuario
 
 ### Community 34 - "services/verificacaoEmail.js"
 Cohesion: 0.13
-Nodes (20): validacaoEmail, { assinarContexto, transacao }, { consumirLimite }, criarTicket(), criarVerificacaoEmailService(), solicitarCodigo(), verificarCodigo(), crypto (+12 more)
+Nodes (21): obterConfiguracaoEmail(), validacaoEmail, { assinarContexto, transacao }, { consumirLimite }, criarTicket(), criarVerificacaoEmailService(), solicitarCodigo(), verificarCodigo() (+13 more)
 
 ### Community 35 - "email-feature-flag.js"
 Cohesion: 0.12
-Nodes (20): { app }, assert, check(), { comAtor, transacao }, crypto, dominio, fixture, flag() (+12 more)
+Nodes (20): transacao(), assert, pool, testarRollbackDaPropriedade(), { transacao }, { app }, assert, check() (+12 more)
 
-### Community 36 - "lotesRoutes.js"
-Cohesion: 0.13
-Nodes (14): { converterId, normalizarPaginacao, responderPagina, validarCamposPermitidos, normalizarTextoObrigatorio, normalizarTextoOpcional }, express, { registrarErro }, { rotaComBanco }, router, { validarParametroId }, express, { normalizarPaginacao, responderPagina, validarCamposPermitidos, normalizarTextoObrigatorio, normalizarTextoOpcional } (+6 more)
+### Community 36 - "Button.jsx"
+Cohesion: 0.22
+Nodes (11): colunas, colunas, colunas, Button(), IconButton(), Card(), Carregamento(), EstadoVazio() (+3 more)
 
 ### Community 37 - "Despesas"
 Cohesion: 0.38
@@ -359,19 +422,19 @@ Nodes (5): Despesas(), limparFormulario(), recarregarDespesas(), salvarDespesa()
 
 ### Community 38 - "contextoRls.js"
 Cohesion: 0.19
-Nodes (17): climaService, { comAtor, comAtorSupabase, identidadeDaRequisicao }, criarConsultarClima(), { ErroClima }, { registrarErro }, assinarContexto(), comAtor(), comAtorSupabase() (+9 more)
+Nodes (16): climaService, { comAtor, comAtorSupabase, identidadeDaRequisicao }, criarConsultarClima(), { ErroClima }, { registrarErro }, assinarContexto(), comAtor(), comAtorSupabase() (+8 more)
 
-### Community 39 - "production-admin-source.cjs"
-Cohesion: 0.22
-Nodes (8): assert, { criarConfiguracaoPorUrl }, dotenv, fs, path, root, { spawnSync }, { validateConfig }
+### Community 39 - "ControlePesagens.jsx"
+Cohesion: 0.10
+Nodes (18): ConfirmacaoExclusao(), descreverRegistro(), detalhesResumo(), formatarData(), ResumoImpactoExclusao(), ROTULOS_RESUMO, ControlePesagens(), carregar() (+10 more)
 
 ### Community 40 - "release-production.cjs"
-Cohesion: 0.08
-Nodes (32): assert, { Client }, cliPath(), { criarConfiguracaoPorUrl }, fs, {
+Cohesion: 0.09
+Nodes (30): assert, { Client }, cliPath(), { criarConfiguracaoPorUrl }, fs, {
   loadReleaseEnv,
   validateConfig,
   assertReleaseCheckout,
-}, main(), path (+24 more)
+}, main(), path (+22 more)
 
 ### Community 41 - "Vacinas"
 Cohesion: 0.47
@@ -386,8 +449,8 @@ Cohesion: 0.15
 Nodes (12): Banco de dados legado e RLS, Banco novo de desenvolvimento, BoviTrack, Conectar a API ao schema Supabase Auth, Configuração, Dados existentes e diagnósticos, Estrutura e arquitetura, Instalação e execução local (+4 more)
 
 ### Community 44 - "migrate-to-supabase.js"
-Cohesion: 0.06
-Nodes (53): analisarUrl(), configurarSsl(), criarConfiguracaoBanco(), criarConfiguracaoLegada(), criarConfiguracaoPorUrl(), fs, inteiroPositivo(), PARAMETROS_SSL_URL (+45 more)
+Cohesion: 0.15
+Nodes (22): ambientePg(), assinaturaColuna(), { Client }, colunasDaTabela(), configuracaoDestino(), copiarTabela(), corrigirSequences(), criarBackup() (+14 more)
 
 ### Community 45 - "migrate-users.js"
 Cohesion: 0.40
@@ -398,94 +461,75 @@ Cohesion: 0.40
 Nodes (3): fs, path, pool
 
 ### Community 47 - "obterPoolAutenticacao"
-Cohesion: 0.16
-Nodes (14): { criarConfiguracaoBanco }, obterPoolAutenticacao(), { Pool }, { registrarErro }, conferirPoliticaEmail(), { obterPoolAutenticacao }, politicaEmail(), { verificacaoEmailObrigatoria } (+6 more)
+Cohesion: 0.21
+Nodes (10): { criarConfiguracaoBanco }, obterPoolAutenticacao(), { Pool }, { registrarErro }, assert, dominio, { obterPoolAutenticacao }, tabelas (+2 more)
 
 ### Community 48 - "dependencies"
 Cohesion: 0.11
 Nodes (19): dependencies, bcryptjs, cors, dotenv, express, helmet, jsonwebtoken, pg (+11 more)
 
 ### Community 49 - "prepare-supabase-homologacao.cjs"
-Cohesion: 0.05
-Nodes (60): criarTokenAcesso(), assert, { Client }, { criarConfiguracaoPorUrl }, inspecionar(), main(), path, PROJETOS_PROTEGIDOS (+52 more)
+Cohesion: 0.07
+Nodes (45): inspecionar(), main(), validarAllowlist(), validarUrl(), assert, carregar(), { Client }, configuracaoAdmin() (+37 more)
 
-### Community 50 - "BoviTrack Login Hero Image"
-Cohesion: 0.60
-Nodes (5): Agricultural Landscape, Cultivated Green Fields, Farm Buildings, Golden-Hour Light, BoviTrack Login Hero Image
+### Community 50 - "Configuracoes.jsx"
+Cohesion: 0.12
+Nodes (9): Configuracoes, AppErrorBoundary, AppSidebar(), itens, aliases, caminhos, Icone(), IconeConfiguracoes() (+1 more)
 
-### Community 51 - "authRoutes.js"
-Cohesion: 0.15
-Nodes (13): express, limitarCadastro, limitarCadastroEmail, limitarEnvioIp, { limitarRequisicoes }, { obterIpCliente }, { politicaEmail }, { protegerContraCsrf } (+5 more)
+### Community 51 - "verificacaoEmailRoutes.js"
+Cohesion: 0.13
+Nodes (15): conferirPoliticaEmail(), { obterPoolAutenticacao }, politicaEmail(), { verificacaoEmailObrigatoria }, controller, envioIp, express, { limitarRequisicoes } (+7 more)
 
-### Community 52 - "sessoes.js"
-Cohesion: 0.18
-Nodes (14): { assinarContexto, transacao }, {
-  audience,
-  expiracaoAcesso,
-  issuer,
-}, criarSessaoRefresh(), crypto, definirCookieRefresh(), duracaoEmMilissegundos(), encerrarTodasSessoes(), gerarIdentificadorSessao() (+6 more)
+### Community 52 - "008_criar_pesagens_desmamas.sql"
+Cohesion: 0.23
+Nodes (15): usuarios, propriedades, vacinas, desmamas, desmamas_referencias_consistentes_trg, lotes_movimentacao_consistente_trg, pesagens, pesagens_referencias_consistentes_trg (+7 more)
 
 ### Community 53 - "dependencies"
 Cohesion: 0.18
 Nodes (11): axios, dependencies, axios, react, react-dom, react-router-dom, @supabase/supabase-js, @supabase/supabase-js (+3 more)
 
-### Community 54 - "stage3-helpers.cjs"
-Cohesion: 0.09
-Nodes (24): assert, {carregar}, fs, path, {root,output,localName,localClient,writeLocal}, {spawnSync}, assert, { Client } (+16 more)
+### Community 54 - "criarConfiguracaoPorUrl"
+Cohesion: 0.12
+Nodes (16): criarConfiguracaoPorUrl(), { Client }, { criarConfiguracaoPorUrl }, executar(), fs, path, { Client }, { criarConfiguracaoPorUrl } (+8 more)
 
 ### Community 55 - "prepare-release-sources.cjs"
 Cohesion: 0.14
 Nodes (12): archive, assert, crypto, directory, extracted, fs, manifest, path (+4 more)
 
-### Community 56 - "pesagensRoutes.js"
-Cohesion: 0.18
-Nodes (11): { bloquearAnimalParaPeso, sincronizarPesoAtual }, {
-  buscarAnimalPermitido,
-  buscarLoteCompativel,
-}, {
-  converterId,
-  normalizarDataCalendario,
-  normalizarPesagem,
-  normalizarPaginacao,
-  responderPagina,
-}, express, { montarResumoPesagens }, { registrarErro }, { rotaComBanco }, router (+3 more)
+### Community 56 - "015_rls_autenticacao.sql"
+Cohesion: 0.14
+Nodes (9): bovitrack_seg.consumir_limite(), bovitrack_seg.contar_sessoes(), bovitrack_seg.credencial_login(), bovitrack_seg.rodar_refresh(), public.sessoes_refresh, public.sessoes_refresh_usados, public.usuarios, usuarios_email_alterado (+1 more)
 
-### Community 57 - "FichaAnimal"
-Cohesion: 0.67
-Nodes (3): FichaAnimal(), atualizarAnimal(), atualizarManejo()
+### Community 57 - "rehearse-production-snapshot.cjs"
+Cohesion: 0.15
+Nodes (12): assert, bcrypt, { Client, Pool }, crypto, fs, hex(), {
+  optionalEmailFiles,
+  applyMigration,
+}, output (+4 more)
 
 ### Community 58 - "vercel.json"
 Cohesion: 0.50
 Nodes (3): headers, rewrites, $schema
 
-### Community 59 - "Green B Leaf Brand Mark"
-Cohesion: 0.67
-Nodes (3): Bold White Letter B, Green B Leaf Brand Mark, Mint Green Leaf Sprout
+### Community 59 - "check-supabase-homologacao.cjs"
+Cohesion: 0.13
+Nodes (14): assert, { Client }, { criarConfiguracaoPorUrl }, path, PROJETOS_PROTEGIDOS, { readFileSync }, { spawnSync }, validarIdentidade() (+6 more)
 
-### Community 60 - "receitasRoutes.js"
+### Community 60 - "usuariosController.js"
+Cohesion: 0.16
+Nodes (13): configuracao, dotenv, DURACOES, { obterConfiguracaoEmail, verificacaoEmailObrigatoria }, validarAmbiente(), verificacaoEmailObrigatoria(), { criarUsuarioComum }, { registrarEvento, registrarErro } (+5 more)
+
+### Community 61 - "receitas.js"
+Cohesion: 0.05
+Nodes (45): pool, { app, pool }, { app }, assert, bcrypt, confirmar(), executar(), criarConjunto() (+37 more)
+
+### Community 62 - "014_rls_contexto.sql"
 Cohesion: 0.18
-Nodes (8): construirFiltro(), {
-  converterId,
-  normalizarDataCalendario,
-  normalizarNumeroFinito,
-  normalizarPaginacao,
-  normalizarTextoObrigatorio,
-  normalizarTextoOpcional,
-  responderPagina,
-  validarCamposPermitidos,
-}, express, PERIODOS, { registrarErro }, { rotaComBanco }, router, { validarParametroId }
+Nodes (5): bovitrack_seg.chaves_contexto, bovitrack_seg.identidade_assinada(), bovitrack_seg.sessao_atual(), public.sessoes_refresh, public.usuarios
 
-### Community 61 - "auth-permissions.js"
-Cohesion: 0.29
-Nodes (9): { app }, assert, bcrypt, confirmar(), executar(), criarConjunto(), login(), pool (+1 more)
-
-### Community 62 - "milk-production.js"
-Cohesion: 0.29
-Nodes (9): { app }, assert, confirmar(), dataNoFuso(), executar(), login(), pool, requisitar() (+1 more)
-
-### Community 63 - "ControleDesmama"
-Cohesion: 0.24
-Nodes (7): ControleDesmama(), abrirConclusao(), cancelar(), carregar(), concluir(), planejar(), salvar()
+### Community 63 - "config.js"
+Cohesion: 0.31
+Nodes (9): analisarUrl(), configurarSsl(), criarConfiguracaoBanco(), criarConfiguracaoLegada(), fs, inteiroPositivo(), PARAMETROS_SSL_URL, path (+1 more)
 
 ### Community 64 - "propriedadesRoutes.js"
 Cohesion: 0.20
@@ -496,7 +540,7 @@ Nodes (8): {
 
 ### Community 65 - "rls-isolamento.js"
 Cohesion: 0.24
-Nodes (12): hashToken(), renovarSessaoRefresh(), assert, { comAtor, transacao }, criarAtor(), fixture, { hashToken, renovarSessaoRefresh }, hex() (+4 more)
+Nodes (10): assert, { comAtor, transacao }, criarAtor(), fixture, { hashToken, renovarSessaoRefresh }, hex(), { obterPoolAutenticacao }, pool (+2 more)
 
 ### Community 69 - "graphify reference: query, path, explain"
 Cohesion: 0.33
@@ -515,8 +559,8 @@ Cohesion: 0.50
 Nodes (3): For --cluster-only, For --update (incremental re-extraction), graphify reference: incremental update and cluster-only
 
 ### Community 75 - "BoviTrack"
-Cohesion: 0.29
-Nodes (6): Ambiente e escopo, BoviTrack, Dados e permissões, graphify, Interface e datas, Validação e publicação
+Cohesion: 0.25
+Nodes (7): Ambiente e escopo, BoviTrack, Dados e permissões, graphify, Interface e datas, Memória do projeto no Obsidian, Validação e publicação
 
 ### Community 77 - "Q: Como adicionar o proprietário das propriedades somente para administradores no BoviTrack?"
 Cohesion: 0.40
@@ -527,32 +571,35 @@ Cohesion: 0.12
 Nodes (22): climaService, criarClimaService(), { criarOpenMeteoProvider }, LIMIARES_ALERTA, criarOpenMeteoProvider(), buscarCoordenadas(), consultar(), encontrar() (+14 more)
 
 ### Community 79 - "formatarDataSemFuso"
-Cohesion: 0.11
-Nodes (26): ResumoAnimal(), ROTULOS_TIPO, STATUS, TIPOS, ControlePesagens(), carregar(), confirmarExclusao(), novo() (+18 more)
+Cohesion: 0.10
+Nodes (28): ResumoAnimal(), VacinacaoAnimal(), ControleDesmama(), abrirConclusao(), cancelar(), carregar(), concluir(), planejar() (+20 more)
 
-### Community 80 - "receitas.js"
-Cohesion: 0.26
-Nodes (11): { app }, assert, bcrypt, confirmar(), { dataHojeNoFuso }, executar(), limpar(), login() (+3 more)
+### Community 80 - "Revisão de segurança e privacidade — 04/12/2026"
+Cohesion: 0.17
+Nodes (11): A01 — Segredo JWT fixo em exemplo público, A02 — Arquivos operacionais elegíveis para upload desnecessário, A03 — Caminhos pessoais e evidências operacionais no histórico, A04 — Scripts de manutenção podem registrar email administrativo, Achados e decisões, Cobertura e método, Limites e próximos passos, Material confidencial necessário preservado (+3 more)
 
 ### Community 81 - "Q: Quais componentes e estilos causam overflow e sobreposição no Dashboard do BoviTrack?"
 Cohesion: 0.40
 Nodes (4): Answer, Outcome, Q: Quais componentes e estilos causam overflow e sobreposição no Dashboard do BoviTrack?, Source Nodes
 
-### Community 82 - "ConfirmacaoExclusao.jsx"
-Cohesion: 0.27
-Nodes (6): ConfirmacaoExclusao(), descreverRegistro(), detalhesResumo(), formatarData(), ResumoImpactoExclusao(), ROTULOS_RESUMO
+### Community 82 - "csrf.js"
+Cohesion: 0.42
+Nodes (7): criarConfiguracaoCors(), normalizarOrigem(), obterOrigensPermitidas(), {
+  normalizarOrigem,
+  obterOrigensPermitidas,
+}, origemDoReferer(), protegerContraCsrf(), { registrarEvento }
 
 ### Community 83 - "transicoes.spec.js"
 Cohesion: 0.24
 Nodes (9): abrirMenu(), abrirRota(), animal, entrar(), headers, json(), preparar(), prepararFormularios() (+1 more)
 
-### Community 84 - "calf-management-integration.js"
-Cohesion: 0.28
-Nodes (7): { app }, assert, confirmar(), emails, executar(), pool, requisitar()
+### Community 84 - "authRoutes.js"
+Cohesion: 0.15
+Nodes (13): express, limitarCadastro, limitarCadastroEmail, limitarEnvioIp, { limitarRequisicoes }, { obterIpCliente }, { politicaEmail }, { protegerContraCsrf } (+5 more)
 
-### Community 86 - "VerificarEmail"
-Cohesion: 0.47
-Nodes (5): mensagemInicial(), VerificarEmail(), reenviar(), tratarFalha(), verificar()
+### Community 86 - "config/email.js"
+Cohesion: 0.28
+Nodes (7): VERIFICACAO_EMAIL, criarEmailService(), enviar(), enviarVerificacao(), { Resend }, { templateVerificacaoEmail }, { VERIFICACAO_EMAIL, obterConfiguracaoEmail }
 
 ### Community 87 - "Q: Onde estão os campos de senha de Login, Cadastro e usuários?"
 Cohesion: 0.40
@@ -562,9 +609,9 @@ Nodes (4): Answer, Outcome, Q: Onde estão os campos de senha de Login, Cadastro
 Cohesion: 0.12
 Nodes (18): adminUrl, bcrypt, { Client }, crypto, databaseUrl, env, lerSql(), loginAuth (+10 more)
 
-### Community 89 - "app"
-Cohesion: 0.40
-Nodes (4): app, pool, { app, pool }, main()
+### Community 89 - "conectar-api-auth.sql"
+Cohesion: 0.27
+Nodes (6): auth.sessions, bovitrack_app.ator_atual(), bovitrack_app.conta_para_exclusao(), bovitrack_app.contar_sessoes(), bovitrack_app.contas, auth.users
 
 ### Community 90 - "maintenance/backend/package.json"
 Cohesion: 0.33
@@ -582,17 +629,21 @@ Nodes (3): fs, path, pool
 Cohesion: 0.40
 Nodes (3): assert, handler, http
 
-### Community 94 - "test-isolation.cjs"
-Cohesion: 0.25
-Nodes (7): ./frontend/playwright.config.js, assert, configResult, path, result, root, { spawnSync }
+### Community 94 - "atualizar-graphify.cjs"
+Cohesion: 0.06
+Nodes (30): back, backup, broken, code, codeMissing, counts, cp, crypto (+22 more)
 
 ### Community 95 - "bovitrack.spec.js"
 Cohesion: 0.12
 Nodes (17): abrirMenu(), db, dismissTutorial(), login(), navegar(), { Pool }, require, prepararCodigoEmail() (+9 more)
 
-### Community 96 - "verificacaoEmailRoutes.js"
+### Community 96 - "sessoes.js"
 Cohesion: 0.17
-Nodes (11): controller, envioIp, express, { limitarRequisicoes }, { normalizarEmail }, { obterIpCliente }, { politicaEmail }, { protegerContraCsrf } (+3 more)
+Nodes (15): { assinarContexto, transacao }, {
+  audience,
+  expiracaoAcesso,
+  issuer,
+}, criarSessaoRefresh(), criarTokenAcesso(), crypto, definirCookieRefresh(), duracaoEmMilissegundos(), encerrarTodasSessoes() (+7 more)
 
 ### Community 97 - "backend/vercel.json"
 Cohesion: 0.40
@@ -618,12 +669,9 @@ Nodes (3): db, { Pool }, require
 Cohesion: 0.40
 Nodes (3): fs, path, pool
 
-### Community 104 - "csrf.js"
-Cohesion: 0.42
-Nodes (7): criarConfiguracaoCors(), normalizarOrigem(), obterOrigensPermitidas(), {
-  normalizarOrigem,
-  obterOrigensPermitidas,
-}, origemDoReferer(), protegerContraCsrf(), { registrarEvento }
+### Community 104 - "test-isolation.cjs"
+Cohesion: 0.29
+Nodes (6): assert, configResult, path, result, root, { spawnSync }
 
 ### Community 105 - "ui-interactions.spec.js"
 Cohesion: 0.33
@@ -649,9 +697,9 @@ Nodes (3): db, { Pool }, require
 Cohesion: 0.29
 Nodes (6): name, overrides, minimatch, private, type, version
 
-### Community 112 - "bancoFixture.js"
-Cohesion: 0.50
-Nodes (3): { Pool }, runtime, url
+### Community 112 - "001_schema_bovitrack.sql"
+Cohesion: 0.42
+Nodes (9): public.animais, public.animais_lotes, public.despesas, public.lotes, public.propriedades, public.receitas, public.usuarios, public.vacinacoes (+1 more)
 
 ### Community 113 - "pool.js"
 Cohesion: 0.40
@@ -665,29 +713,99 @@ Nodes (3): fs, path, pool
 Cohesion: 0.40
 Nodes (3): fs, path, pool
 
+### Community 116 - "016_rls_verificacao_email.sql"
+Cohesion: 0.25
+Nodes (4): bovitrack_seg.email_ultimo(), bovitrack_seg.email_usuario(), public.usuarios, public.verificacoes_email
+
 ### Community 117 - "Lucros.jsx"
+Cohesion: 0.19
+Nodes (12): Lucros, Lancamentos(), GraficoFinanceiro(), moeda(), PainelFinanceiro(), Kpi(), CATEGORIAS_SUGERIDAS, FILTROS_INICIAIS (+4 more)
+
+### Community 124 - "migrate-integrity.js"
+Cohesion: 0.29
+Nodes (6): { Client }, { criarConfiguracaoPorUrl }, executar(), fs, path, { registrarErro }
+
+### Community 125 - "public.validar_parentesco_animais"
+Cohesion: 0.33
+Nodes (4): public.validar_parentesco_animais(), public.animais, public.lotes, public.pesagens
+
+### Community 126 - "receitasRoutes.js"
 Cohesion: 0.18
-Nodes (13): Lucros, Lancamentos(), GraficoFinanceiro(), moeda(), PainelFinanceiro(), Distribuicao(), Kpi(), CATEGORIAS_SUGERIDAS (+5 more)
+Nodes (8): construirFiltro(), {
+  converterId,
+  normalizarDataCalendario,
+  normalizarNumeroFinito,
+  normalizarPaginacao,
+  normalizarTextoObrigatorio,
+  normalizarTextoOpcional,
+  responderPagina,
+  validarCamposPermitidos,
+}, express, PERIODOS, { registrarErro }, { rotaComBanco }, router, { validarParametroId }
+
+### Community 127 - "009_seguranca_sessoes_rate_limit.sql"
+Cohesion: 0.50
+Nodes (3): public.limites_requisicao, public.sessoes_refresh_usados, public.sessoes_refresh
+
+### Community 130 - "animais_lotes"
+Cohesion: 0.67
+Nodes (3): animais, animais_lotes, lotes
+
+### Community 134 - "FichaAnimal"
+Cohesion: 0.67
+Nodes (3): FichaAnimal(), atualizarAnimal(), atualizarManejo()
+
+### Community 181 - "Vacinacoes"
+Cohesion: 0.47
+Nodes (4): Vacinacoes(), limparFormulario(), recarregarVacinacoes(), salvarVacinacao()
+
+### Community 182 - "ListaAnimais"
+Cohesion: 1.00
+Nodes (3): ListaAnimais(), limpar(), pesquisar()
+
+### Community 183 - "registrarEvento"
+Cohesion: 0.23
+Nodes (10): { consumirLimite }, limitarRequisicoes(), { registrarErro, registrarEvento }, consumirLimite(), crypto, hashChave(), { obterPoolAutenticacao }, { registrarErro } (+2 more)
+
+### Community 184 - "digest"
+Cohesion: 0.67
+Nodes (3): after, before, digest()
+
+### Community 185 - "producoesLeiteirasRoutes.js"
+Cohesion: 0.25
+Nodes (7): { buscarAnimalPermitido }, {
+  converterId,
+  normalizarDataCalendario,
+  normalizarProducaoLeiteira,
+  normalizarPaginacao,
+  responderPagina,
+}, express, { registrarErro }, { rotaComBanco }, router, { validarParametroId }
+
+### Community 186 - "reachable"
+Cohesion: 0.67
+Nodes (3): reachable(), read(), resolveImport()
 
 ## Knowledge Gaps
-- **822 isolated node(s):** `express`, `cors`, `helmet`, `{ transacao }`, `{ registrarErro }` (+817 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 966 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **8 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **860 isolated node(s):** `DEFAULT_PREFERENCES`, `DEFAULT_TUTORIAL_STATE`, `THEMES`, `TUTORIAL_STATUSES`, `animaisRoutes` (+855 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1121 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **49 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `main()` connect `prepare-supabase-homologacao.cjs` to `app.js`, `services/verificacaoEmail.js`, `contextoRls.js`, `migrate-to-supabase.js`, `sessoes.js`, `app`, `usuariosRoutes.js`?**
-  _High betweenness centrality (0.032) - this node is a cross-community bridge._
-- **Why does `criarConfiguracaoPorUrl()` connect `migrate-to-supabase.js` to `release-production.cjs`, `security-hardening.js`, `production-admin-source.cjs`, `prepare-supabase-homologacao.cjs`?**
-  _High betweenness centrality (0.029) - this node is a cross-community bridge._
-- **Why does `main()` connect `backup-restore-homologacao.cjs` to `release-production.cjs`, `app.js`, `backup-production-readonly.cjs`?**
-  _High betweenness centrality (0.026) - this node is a cross-community bridge._
-- **What connects `express`, `cors`, `helmet` to the rest of the system?**
-  _822 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `Configuracoes.jsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.05649717514124294 - nodes in this community are weakly interconnected._
+- **Why does `main()` connect `prepare-supabase-homologacao.cjs` to `sessoes.js`, `app.js`, `services/verificacaoEmail.js`, `email-feature-flag.js`, `contextoRls.js`, `test-stage3-guards.cjs`, `impactoExclusao.js`, `config.js`?**
+  _High betweenness centrality (0.019) - this node is a cross-community bridge._
+- **Why does `criarConfiguracaoPorUrl()` connect `criarConfiguracaoPorUrl` to `release-production.cjs`, `security-hardening.js`, `migrate-to-supabase.js`, `backup-production-readonly.cjs`, `prepare-supabase-homologacao.cjs`, `check-supabase-homologacao.cjs`, `migrate-integrity.js`, `config.js`?**
+  _High betweenness centrality (0.018) - this node is a cross-community bridge._
+- **Why does `main()` connect `stage3-helpers.cjs` to `release-production.cjs`, `rehearse-production-snapshot.cjs`, `app.js`, `backup-production-readonly.cjs`?**
+  _High betweenness centrality (0.014) - this node is a cross-community bridge._
+- **What connects `DEFAULT_PREFERENCES`, `DEFAULT_TUTORIAL_STATE`, `THEMES` to the rest of the system?**
+  _860 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `PreferencesProvider.jsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.05909090909090909 - nodes in this community are weakly interconnected._
 - **Should `app.js` be split into smaller, more focused modules?**
   _Cohesion score 0.0735632183908046 - nodes in this community are weakly interconnected._
 - **Should `test-supabase-isolated.cjs` be split into smaller, more focused modules?**
   _Cohesion score 0.10846560846560846 - nodes in this community are weakly interconnected._
+## Estado do projeto e cobertura
+
+Consulte [ESTADO_DO_PROJETO.md](ESTADO_DO_PROJETO.md) para cobertura, classificações, correções e limites.

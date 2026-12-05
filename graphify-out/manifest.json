@@ -30,69 +30,69 @@
     "semantic_hash": ""
   },
   "backend/database/migrations/001_criar_autenticacao.sql": {
-    "mtime": 1787517481.8624835,
-    "seen": 1788268037.881021,
-    "ast_hash": "",
+    "mtime": 1796348705.3143198,
+    "seen": 1796481070.5808387,
+    "ast_hash": "7a67b8616e65c38391c0d09da37b3171",
     "semantic_hash": ""
   },
   "backend/database/migrations/002_atribuir_dados_ao_admin.sql": {
-    "mtime": 1787517481.863458,
-    "seen": 1788268037.881023,
-    "ast_hash": "",
+    "mtime": 1796348705.3163197,
+    "seen": 1796481070.5808423,
+    "ast_hash": "96cb7819a84afe1ee4d05ff95c8f8836",
     "semantic_hash": ""
   },
   "backend/database/migrations/003_adicionar_ativo_usuarios.sql": {
-    "mtime": 1787518926.829282,
-    "seen": 1788268037.8810248,
-    "ast_hash": "",
+    "mtime": 1796348705.3173237,
+    "seen": 1796481070.5808449,
+    "ast_hash": "8672b11d57072f0823b9e560a7fef239",
     "semantic_hash": ""
   },
   "backend/database/migrations/004_animais_lotes_on_delete_cascade.sql": {
-    "mtime": 1787523591.9432096,
-    "seen": 1788268037.8810263,
-    "ast_hash": "",
+    "mtime": 1796348705.318321,
+    "seen": 1796481070.5808468,
+    "ast_hash": "d8b6fa1dbeeedae78196d1480ccd8943",
     "semantic_hash": ""
   },
   "backend/database/migrations/005_adicionar_brinco_nascimento_animais.sql": {
-    "mtime": 1787602262.9323688,
-    "seen": 1788268037.881028,
-    "ast_hash": "",
+    "mtime": 1796348705.3198297,
+    "seen": 1796481070.5808494,
+    "ast_hash": "75daaac7550c3fd80c8b1071aa21be69",
     "semantic_hash": ""
   },
   "backend/database/migrations/006_adicionar_forma_pagamento_despesas.sql": {
-    "mtime": 1787605042.4189065,
-    "seen": 1788268037.8810294,
-    "ast_hash": "",
+    "mtime": 1796348705.3218403,
+    "seen": 1796481070.5808523,
+    "ast_hash": "7b38933e7e980d38ff77ededda3ea494",
     "semantic_hash": ""
   },
   "backend/database/migrations/007_criar_producoes_leiteiras.sql": {
-    "mtime": 1787709583.304942,
-    "seen": 1788268037.8810315,
-    "ast_hash": "",
+    "mtime": 1796348705.3233585,
+    "seen": 1796481070.5808542,
+    "ast_hash": "362b3233f42cef0eefe0e3c06ba571e2",
     "semantic_hash": ""
   },
   "backend/database/migrations/008_criar_pesagens_desmamas.sql": {
-    "mtime": 1788023170.1022127,
-    "seen": 1788268037.881033,
-    "ast_hash": "",
+    "mtime": 1796348705.3244796,
+    "seen": 1796481070.5808563,
+    "ast_hash": "44f591504e07b69b01fec83b871029fa",
     "semantic_hash": ""
   },
   "backend/database/migrations/009_seguranca_sessoes_rate_limit.sql": {
-    "mtime": 1788106431.1535256,
-    "seen": 1788268037.8810346,
-    "ast_hash": "",
+    "mtime": 1796348705.3254788,
+    "seen": 1796481070.5808587,
+    "ast_hash": "d53dcce8d564341620d9b67bdbbd9f0a",
     "semantic_hash": ""
   },
   "backend/database/migrations/010_hardening_supabase_runtime.sql": {
-    "mtime": 1788233585.051719,
-    "seen": 1788268037.881036,
-    "ast_hash": "",
+    "mtime": 1796348705.3264773,
+    "seen": 1796481070.580861,
+    "ast_hash": "5ecec8335f5537bf6064ff247c792785",
     "semantic_hash": ""
   },
   "backend/database/migrations/011_criar_receitas.sql": {
-    "mtime": 1788234032.4635894,
-    "seen": 1788268037.8810377,
-    "ast_hash": "",
+    "mtime": 1796348705.3279862,
+    "seen": 1796481070.5808635,
+    "ast_hash": "8e737a993c1a10e6802fd535d4b33ed8",
     "semantic_hash": ""
   },
   "backend/database/pool.js": {
@@ -102,27 +102,27 @@
     "semantic_hash": ""
   },
   "backend/database/supabase/001_schema_bovitrack.sql": {
-    "mtime": 1788233557.4298804,
-    "seen": 1788268037.8810408,
-    "ast_hash": "",
+    "mtime": 1796348705.3508086,
+    "seen": 1796481070.580892,
+    "ast_hash": "0f41c3fd5d2b14c622f496ae625366e6",
     "semantic_hash": ""
   },
   "backend/database/supabase/002_verificar_e_corrigir_sequences.sql": {
-    "mtime": 1788233934.8867216,
-    "seen": 1788268037.8810422,
-    "ast_hash": "",
+    "mtime": 1796348705.3523202,
+    "seen": 1796481070.5808942,
+    "ast_hash": "08ac8e4b7f8811ab8821f24fe8f487a5",
     "semantic_hash": ""
   },
   "backend/database/supabase/003_sessoes_refresh.sql": {
-    "mtime": 1787708049.5491416,
-    "seen": 1788268037.881044,
-    "ast_hash": "",
+    "mtime": 1796348705.3553405,
+    "seen": 1796481070.5808966,
+    "ast_hash": "4ded0fabe2240667917a379e3bda36b2",
     "semantic_hash": ""
   },
   "backend/database/supabase/004_producoes_leiteiras.sql": {
-    "mtime": 1787709583.3059094,
-    "seen": 1788268037.8810456,
-    "ast_hash": "",
+    "mtime": 1796348705.3563397,
+    "seen": 1796481070.5808983,
+    "ast_hash": "e415bd000f4bd4ab7046c7a503266635",
     "semantic_hash": ""
   },
   "backend/middleware/autenticacao.js": {
@@ -786,9 +786,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1796348705.2889502,
-    "seen": 1796349075.0955625,
-    "ast_hash": "f064916e9361f837380199b04acb1d31",
+    "mtime": 1796481225.942757,
+    "seen": 1796481260.905362,
+    "ast_hash": "225ed35870af5b65825cc9ac89138157",
     "semantic_hash": ""
   },
   "graphify-out/memory/query_20260904_030539_como_adicionar_o_propriet\u00e1rio_das_propriedades_som.md": {
@@ -1653,6 +1653,96 @@
     "mtime": 1796437332.6821089,
     "seen": 1796437629.9987094,
     "ast_hash": "965f6d8f2632ce88a962542023229d02",
+    "semantic_hash": ""
+  },
+  "backend/database/migrations/012_integridade_parentesco_indices.sql": {
+    "mtime": 1796348705.329524,
+    "seen": 1796481070.5808656,
+    "ast_hash": "16ed485625c8bf2029b9c6f5486dd8bf",
+    "semantic_hash": ""
+  },
+  "backend/database/migrations/013_verificacao_email.sql": {
+    "mtime": 1796348705.330534,
+    "seen": 1796481070.5808675,
+    "ast_hash": "62bf3ee0b5e6b46604dabfea6b56940b",
+    "semantic_hash": ""
+  },
+  "backend/database/migrations/014_rls_contexto.sql": {
+    "mtime": 1796348705.3330517,
+    "seen": 1796481070.5808697,
+    "ast_hash": "f2f2c90f5fd1017a56ef98c5b73a9852",
+    "semantic_hash": ""
+  },
+  "backend/database/migrations/015_rls_autenticacao.sql": {
+    "mtime": 1796348705.3342094,
+    "seen": 1796481070.5808713,
+    "ast_hash": "db0df0bc8314a1f9719939c4eda12c7c",
+    "semantic_hash": ""
+  },
+  "backend/database/migrations/016_rls_verificacao_email.sql": {
+    "mtime": 1796348705.3362079,
+    "seen": 1796481070.5808733,
+    "ast_hash": "16e2a07f308f86f335058bc95cd08d76",
+    "semantic_hash": ""
+  },
+  "backend/database/migrations/017_rls_integridade.sql": {
+    "mtime": 1796348705.337208,
+    "seen": 1796481070.5808752,
+    "ast_hash": "fa20e53cb64e81fc26576cf50712f4c7",
+    "semantic_hash": ""
+  },
+  "backend/database/migrations/018_rls_politicas.sql": {
+    "mtime": 1796348705.3392084,
+    "seen": 1796481070.580877,
+    "ast_hash": "87a05e03f34ffed36dd234db7a1c23dc",
+    "semantic_hash": ""
+  },
+  "backend/database/migrations/019_rls_ativacao.sql": {
+    "mtime": 1796348705.3407269,
+    "seen": 1796481070.5808792,
+    "ast_hash": "87710e6e36c6591f06c5289370cda417",
+    "semantic_hash": ""
+  },
+  "backend/database/migrations/020_estrutura_email_sem_revogar_sessoes.sql": {
+    "mtime": 1796348705.3422353,
+    "seen": 1796481070.5808809,
+    "ast_hash": "7b380b603932a36336ecff6f2a728667",
+    "semantic_hash": ""
+  },
+  "backend/database/migrations/021_email_verificacao_configuravel.sql": {
+    "mtime": 1796348705.3427584,
+    "seen": 1796481070.5808828,
+    "ast_hash": "e880786ab3f92f5db708a96380e004c7",
+    "semantic_hash": ""
+  },
+  "backend/database/rollback/019_rls_rollback_dev.sql": {
+    "mtime": 1796348705.3482995,
+    "seen": 1796481070.5808902,
+    "ast_hash": "f5f9dfcfed41053d8caebf91b9407d61",
+    "semantic_hash": ""
+  },
+  "backend/database/supabase/conectar-api-auth.sql": {
+    "mtime": 1796406489.086162,
+    "seen": 1796481070.5809,
+    "ast_hash": "2ae6b1380f07937a48576d25126cb31b",
+    "semantic_hash": ""
+  },
+  "backend/database/supabase/recriar-bovitrack-auth.sql": {
+    "mtime": 1796404691.181535,
+    "seen": 1796481070.5809019,
+    "ast_hash": "80acb382fae7a4f6b32e7ec2817e943d",
+    "semantic_hash": ""
+  },
+  "docs/auditoria-seguranca-privacidade-2026-12-04.md": {
+    "mtime": 1796439121.0388815,
+    "seen": 1796481070.5814645,
+    "ast_hash": "40fadd5fb20fc8ec76cf422f7f55b98a",
+    "semantic_hash": ""
+  },
+  "scripts/atualizar-graphify.cjs": {
+    "mtime": 1796481338.6615274,
+    "seen": 1796481367.5691018,
+    "ast_hash": "2617197fed59e9721958a4f91fad13d9",
     "semantic_hash": ""
   }
 }

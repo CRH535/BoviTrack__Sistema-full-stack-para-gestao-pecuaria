@@ -6,6 +6,15 @@
 - Confirme a branch de trabalho e a branch de produção no Git antes de qualquer operação de publicação. Consulte os `package.json`, lockfiles e migrations do checkout atual para identificar comandos e versões.
 - Ao modificar uma funcionalidade, acompanhe o caminho afetado da interface até a API e o banco. Preserve os contratos existentes sempre que o pedido não exigir mudança.
 
+## Memória do projeto no Obsidian
+
+- O vault local fica em `C:\Users\pfalg\Documents\BoviTrack - Mapeamento`, fora do repositório. Antes de alterar o projeto, consulte `Inicio.md`, `Atualizacoes.md` e as notas relevantes em `Minhas notas/Decisoes.md` e `Minhas notas/Tarefas.md`.
+- Use a fotografia mais recente em `Gerado/` para localizar os guias, módulos e arquivos relacionados à tarefa. Consulte apenas o recorte necessário; use o Graphify conforme as regras abaixo para investigar relações técnicas.
+- Confira a data, a branch e o commit das notas antes de usar suas informações. Compare com o checkout atual; registre divergências e confirme o comportamento no código. O mapa e os relatos de testes não certificam o estado atual de produção.
+- Se o vault não estiver disponível nesta máquina, informe essa limitação e prossiga com o código e a documentação versionada disponíveis.
+- Quando o usuário pedir para registrar ou atualizar a memória do projeto, escreva em `Minhas notas/` com data, branch/commit, decisão e motivo, mudanças, validações observadas e pendências pertinentes. Preserve as anotações existentes e não registre credenciais, tokens ou dados pessoais reais.
+- Fotografias em `Gerado/` são produzidas por `Ferramentas/atualizar-mapa.cjs`; preserve-as e mantenha as anotações manuais em `Minhas notas/`. A atualização do mapa é manual e separada da atualização do Graphify.
+
 ## Dados e permissões
 
 - Em alterações que envolvam propriedades, animais ou registros relacionados, confira quem pode ler e modificar cada recurso.
@@ -36,3 +45,4 @@ Rules:
 - If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- Neste projeto, prefira `node scripts/atualizar-graphify.cjs`: executa a atualização acima, corrige a resolução do import em `node -e`, identifica arquivos ativos/legados e valida a cobertura SQL. Requer `tree-sitter-sql` no ambiente do Graphify. Consulte `graphify-out/ESTADO_DO_PROJETO.md` e `project-audit.json` para cobertura, alterações locais e limites; um arquivo presente no grafo não implica que seja usado no runtime atual.
