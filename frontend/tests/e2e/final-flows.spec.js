@@ -179,7 +179,7 @@ test("recarga preserva a sessão e permite recuperar o painel após uma falha", 
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("preserva o destino do login e mantém o carregamento de menu no conteúdo", async ({ page }) => {
+test("preserva o destino do login e navega pelo menu sem a tela de carregamento da conta", async ({ page }) => {
   await page.goto("/lotes");
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel("Email", { exact: true }).fill("e2e-owner@example.test");
@@ -202,12 +202,13 @@ test("preserva o destino do login e mantém o carregamento de menu no conteúdo"
     const menu = page.getByRole("button", { name: "Abrir menu", exact: true });
     if (await menu.isVisible()) await menu.click();
     await page.getByRole("link", { name: "Dashboard", exact: true }).click();
-    const status = page.locator(".page-content").getByRole("status");
-    await expect(page.locator(".carregamento-painel--interno")).toBeVisible();
+    const indicador = page.locator("[data-carregamento-rota]");
+    const status = page.locator("main").getByRole("status");
+    await expect(indicador).toHaveCount(0);
     await expect(page.getByRole("search")).toBeVisible();
-    await expect(status).toHaveText("Carregando tela…");
+    await expect(status).toContainText("Carregando tela...");
     liberarModulo.resolve();
-    await expect(status).toHaveText("Carregando visão geral do rebanho…");
+    await expect(status).toHaveText("Carregando visão geral do rebanho...");
   } finally {
     liberarModulo.resolve();
     liberarPainel.resolve();

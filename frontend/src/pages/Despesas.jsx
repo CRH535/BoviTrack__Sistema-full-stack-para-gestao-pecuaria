@@ -1,3 +1,4 @@
+import useFocoFormulario from "../hooks/useFocoFormulario";
 import Button from "../components/ui/Button";
 import useMensagem from "../hooks/useMensagem";
 import ColecaoRegistros from "../components/ui/ColecaoRegistros";
@@ -26,6 +27,7 @@ const CAMPOS_BUSCA = [
 ];
 
 function Despesas() {
+  const [formularioRef, focarFormulario] = useFocoFormulario();
   const [despesas, setDespesas] = useState([]);
   const [propriedades, setPropriedades] = useState([]);
 
@@ -133,6 +135,7 @@ function Despesas() {
   }
 
   function editarDespesa(despesa) {
+    focarFormulario();
     setEditandoId(despesa.id);
     setDescricao(despesa.descricao);
     setCategoria(despesa.categoria);
@@ -193,7 +196,7 @@ function Despesas() {
       )}
 
       <FormularioCadastro titulo="Nova despesa" editando={editandoId}>
-        <form className="panel data-form" onSubmit={salvarDespesa}>
+        <form ref={formularioRef} className="panel data-form" onSubmit={salvarDespesa}>
           <fieldset
             className="form-fields"
             disabled={processando || carregandoLista}

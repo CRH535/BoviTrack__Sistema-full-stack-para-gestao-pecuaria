@@ -3,7 +3,7 @@ import { Link, Outlet, useLocation, useMatch, useNavigate, useOutletContext } fr
 import { useAuth } from "../auth/useAuth";
 import AppSidebar from "./AppSidebar";
 import AppErrorBoundary from "./AppErrorBoundary";
-import CarregamentoPainel from "./CarregamentoPainel";
+import { Carregamento } from "./ui/Estado";
 import IconeImagem from "./IconeImagem";
 
 function ConteudoRota() {
@@ -108,7 +108,7 @@ export default function LayoutApp() {
         </header>
         <main id="conteudo-principal" className="page-content" tabIndex={-1}>
           <AppErrorBoundary key={pathname} interno onError={concluirEntrada}>
-            <Suspense fallback={carregandoPainel ? null : <CarregamentoPainel interno />}>
+            <Suspense fallback={carregandoPainel ? null : <Carregamento texto="Carregando tela..." />}>
               <ConteudoRota />
             </Suspense>
           </AppErrorBoundary>

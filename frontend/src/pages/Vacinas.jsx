@@ -1,3 +1,4 @@
+import useFocoFormulario from "../hooks/useFocoFormulario";
 import Button from "../components/ui/Button";
 import useMensagem from "../hooks/useMensagem";
 import ColecaoRegistros from "../components/ui/ColecaoRegistros";
@@ -10,6 +11,7 @@ import VoltarInicio from "../components/VoltarInicio";
 const CAMPOS_BUSCA = ["nome", "descricao"];
 
 function Vacinas() {
+  const [formularioRef, focarFormulario] = useFocoFormulario();
   const [vacinas, setVacinas] = useState([]);
 
   const [nome, setNome] = useState("");
@@ -90,6 +92,7 @@ function Vacinas() {
   }
 
   function editarVacina(vacina) {
+    focarFormulario();
     setEditandoId(vacina.id);
     setNome(vacina.nome);
     setDescricao(vacina.descricao || "");
@@ -146,7 +149,7 @@ function Vacinas() {
       )}
 
       <FormularioCadastro titulo="Cadastrar vacina" editando={editandoId}>
-        <form className="panel data-form" onSubmit={salvarVacina}>
+        <form ref={formularioRef} className="panel data-form" onSubmit={salvarVacina}>
           <fieldset
             className="form-fields"
             disabled={processando || carregandoLista}

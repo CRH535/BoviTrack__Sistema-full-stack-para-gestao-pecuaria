@@ -84,11 +84,59 @@ async function abrirRota(page, nome) {
 
 const carregamento = (page) => page.locator("[data-carregamento-rota]");
 
+async function prepararFormularios(page) {
+  await preparar(page, { admin: true });
+  const propriedade = { id: 1, nome: "Fazenda teste", cidade: "Campinas", estado: "SP", area: 25 };
+  const animalFormulario = { ...animal, propriedade_id: 1, sexo: "F", raca: "Holandesa", peso: 450, data_nascimento: "2024-01-01" };
+  const dados = {
+    "/dashboard": { resumo, proximas_vacinacoes: [] },
+    "/propriedades": Array.from({ length: 8 }, (_, i) => ({ ...propriedade, id: i + 1, nome: `Fazenda ${i + 1}` })),
+    "/animais": [animalFormulario], "/animais/1": animalFormulario,
+    "/lotes": [{ id: 1, nome: "Lote teste", descricao: "Lactação", propriedade_id: 1, total_animais: 0, animais: [] }],
+    "/vacinas": [{ id: 1, nome: "Vacina teste", fabricante: "Fabricante", descricao: "Vacina" }],
+    "/vacinacoes": [{ id: 1, animal_id: 1, vacina_id: 1, animal_nome: "Estrela", vacina_nome: "Vacina teste", data_aplicacao: "2026-01-01", proxima_dose: null }],
+    "/despesas": [{ id: 1, descricao: "Ração", categoria: "Alimentação", valor: 100, data: "2026-01-01", propriedade_id: 1 }],
+    "/receitas": [{ id: 1, descricao: "Leite", categoria: "Venda de leite", valor: 200, data: "2026-01-01", propriedade_id: 1 }],
+    "/receitas/resumo": { receita_total: 200, despesas_totais: 100, lucro_liquido: 100 },
+    "/usuarios": Array.from({ length: 8 }, (_, i) => ({ id: `produtor-${i}`, nome: `Produtor ${i}`, email: `produtor${i}@example.test`, perfil: "usuario", ativo: true })),
+    "/animais/1/pesagens": [{ id: 1, data_pesagem: "2026-01-01", peso_kg: 450, tipo_pesagem: "ROTINA", metodo: "BALANCA" }],
+    "/animais/1/pesagens/resumo": { resumo: {}, evolucao: [], comparacao_lotes: [] },
+    "/animais/1/producoes-leiteiras": [{ id: 1, data: "2026-01-01", turno: "manha", quantidade_litros: 10 }],
+    "/animais/1/producoes-leiteiras/resumo": { resumo: {}, evolucao: [] },
+    "/animais/1/desmamas": { eventos: [{ id: 1, data_planejada: "2026-01-01", tipo_desmama: "CONVENCIONAL", status: "PLANEJADA" }], status_atual: "NAO_DESMAMADO", alertas: [] },
+  };
+  await page.addInitScript(() => {
+    window.rolagensFormulario = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (opcoes) {
+      window.rolagensFormulario.push(opcoes);
+      return original.call(this, opcoes);
+    };
+  });
+  await page.route(`${api}/**`, (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ headers, status: 204 });
+    const caminho = new URL(route.request().url()).pathname;
+    if (caminho.startsWith("/clima/propriedades/")) return json(route, { mensagem: "Previsão não incluída nesta fixture" }, 503);
+    return json(route, dados[caminho] ?? []);
+  });
+  await page.goto("/login");
+  await entrar(page);
+  await expect(page.getByRole("heading", { name: /Visão geral/ })).toBeVisible();
+}
+
+async function conferirCampoDoFormulario(page, form) {
+  const primeiro = form.locator("input:not([type=hidden]), select, textarea").first();
+  await expect(primeiro).toBeFocused();
+  await expect(primeiro).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.rolagensFormulario.at(-1)?.behavior))
+    .toBe(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches) ? "instant" : "smooth");
+}
+
 test.afterEach(async ({ page }) => {
   await expect(page.locator('[class*="black-hole-"]')).toHaveCount(0);
 });
 
-test("troca entre telas públicas com o carregamento de tela inteira", async ({ page, isMobile }) => {
+test("troca entre telas públicas sem a tela de carregamento da conta", async ({ page }) => {
   const cadastro = Promise.withResolvers();
   await page.route("**/src/pages/Cadastro.jsx*", async (route) => {
     await cadastro.promise;
@@ -97,12 +145,8 @@ test("troca entre telas públicas com o carregamento de tela inteira", async ({ 
   await page.goto("/login");
   await page.getByRole("link", { name: "Criar conta" }).click();
   try {
-    const indicador = carregamento(page);
-    await expect(indicador).toHaveCount(1);
-    await expect(indicador).toHaveCSS("position", "fixed");
-    const linha = indicador.locator(".carregamento-painel__linha");
-    expect(await linha.evaluate((el) => getComputedStyle(el, "::after").animationName))
-      .toBe(isMobile ? "none" : "brilho-carregamento");
+    await expect(page).toHaveURL(/\/cadastro$/);
+    await expect(carregamento(page)).toHaveCount(0);
   } finally {
     cadastro.resolve();
   }
@@ -139,7 +183,7 @@ test("restaura o endereço protegido e a sessão após recarregar", async ({ pag
   await expect(page.getByRole("heading", { name: /Visão geral/ })).toBeVisible();
 });
 
-test("mantém o menu durante telas lentas e descarta a navegação ultrapassada", async ({ page }) => {
+test("navega entre telas sem cobrir o menu e descarta a navegação ultrapassada", async ({ page }, testInfo) => {
   await preparar(page, { admin: true });
   await page.goto("/login");
   await entrar(page);
@@ -149,21 +193,25 @@ test("mantém o menu durante telas lentas e descarta a navegação ultrapassada"
     await modulo.promise;
     await route.continue();
   });
-  const busca = page.getByRole("search");
+  const busca = page.locator('form[role="search"]');
   await busca.evaluate((el) => { el.dataset.montagem = "original"; });
   await abrirRota(page, "Propriedades");
   try {
-    await expect(page.locator("main").getByRole("status")).toHaveText("Carregando tela…");
-    await expect(carregamento(page)).toHaveCount(1);
-    await expect(busca).toBeVisible();
+    await expect(page.locator("main").getByRole("status")).toContainText("Carregando tela...");
+    await expect(carregamento(page)).toHaveCount(0);
+    await expect(page.locator("#root")).not.toHaveAttribute("inert", "");
+    await expect(page.getByRole("search")).toBeVisible();
     await expect(busca).toHaveAttribute("data-montagem", "original");
-    await abrirMenu(page);
-    await expect(page.getByRole("link", { name: "Animais", exact: true })).toBeVisible();
-    await page.getByRole("link", { name: "Animais", exact: true }).click();
+    for (const tema of ["light", "dark"]) {
+      await page.evaluate((valor) => { document.documentElement.dataset.theme = valor; }, tema);
+      await page.screenshot({ path: testInfo.outputPath(`navegacao-${tema}.png`) });
+    }
+    await abrirRota(page, "Animais");
     await expect(page.getByRole("heading", { name: "Gestão de animais", exact: true })).toBeVisible();
   } finally {
     modulo.resolve();
   }
+  await expect(page).toHaveURL(/\/animais$/);
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Propriedades", exact: true })).toBeVisible();
   await page.goForward();
@@ -189,6 +237,51 @@ test("exibe erro de módulo sem cobrir o menu e permite recuperar", async ({ pag
   await expect(page.getByRole("heading", { name: "Propriedades", exact: true })).toBeVisible();
 });
 
+test("aguarda os dados da ficha e do dashboard sem a tela de carregamento da conta", async ({ page }) => {
+  await preparar(page);
+  await page.goto("/login");
+  await entrar(page);
+  await expect(page.getByRole("heading", { name: /Visão geral/ })).toBeVisible();
+  await abrirRota(page, "Animais");
+  const ficha = Promise.withResolvers();
+  await page.route(`${api}/animais/1`, async (route) => {
+    await ficha.promise;
+    await json(route, animal);
+  });
+  await page.locator('a[href="/animais/1"]').first().click();
+  try {
+    await expect(page.locator("main").getByRole("status")).toContainText("Carregando ficha do animal...");
+    await expect(carregamento(page)).toHaveCount(0);
+    await expect(page.getByRole("search")).toBeVisible();
+  } finally {
+    ficha.resolve();
+  }
+  await expect(page.getByRole("heading", { name: "Estrela", level: 1 })).toBeVisible();
+  await expect(carregamento(page)).toHaveCount(0);
+  const dados = Promise.withResolvers();
+  const falhar = async (route) => {
+    await dados.promise;
+    await json(route, { mensagem: "Falha simulada" }, 503);
+  };
+  await page.route(`${api}/dashboard`, falhar);
+  await abrirRota(page, "Dashboard");
+  try {
+    await expect(page.locator("main").getByRole("status")).toHaveText("Carregando visão geral do rebanho...");
+    await expect(carregamento(page)).toHaveCount(0);
+    await expect(page.getByRole("search")).toBeVisible();
+  } finally {
+    dados.resolve();
+  }
+  await expect(page.getByRole("alert")).toHaveText("Erro ao carregar o dashboard");
+  await expect(carregamento(page)).toHaveCount(0);
+  await expect(page.getByRole("search")).toBeVisible();
+  await expect(page.locator("#root")).not.toHaveAttribute("inert", "");
+  expect(await page.locator("body").evaluate((el) => el.style.overflow)).toBe("");
+  await page.unroute(`${api}/dashboard`, falhar);
+  await page.getByRole("button", { name: "Tentar novamente" }).click();
+  await expect(page.locator('[data-tour="dashboard"]')).toBeVisible();
+});
+
 test("libera a entrada quando a API falha e permite tentar novamente", async ({ page }) => {
   await preparar(page, { ignorarTutorial: false });
   const liberar = Promise.withResolvers();
@@ -211,6 +304,103 @@ test("libera a entrada quando a API falha e permite tentar novamente", async ({ 
   await page.getByRole("button", { name: "Tentar novamente" }).click();
   await expect(page.locator('[data-tour="dashboard"]')).toBeVisible();
   await expect(page.getByRole("button", { name: "Agora não" })).toBeVisible();
+});
+
+test("cadastrar e editar direcionam aos campos dos cadastros principais", async ({ page }, testInfo) => {
+  test.setTimeout(60000);
+  await prepararFormularios(page);
+  for (const rota of ["propriedades", "animais", "lotes", "vacinas", "vacinacoes", "despesas", "lucros"]) {
+    await page.goto(`/${rota}`);
+    const cadastro = page.locator("details.ui-registration");
+    const form = cadastro.locator("form");
+    await expect(page.getByRole("button", { name: "Editar", exact: true }).first()).toBeEnabled();
+    await cadastro.locator("summary").click();
+    await conferirCampoDoFormulario(page, form);
+    if (rota === "propriedades") {
+      const cidade = form.getByLabel("Cidade", { exact: true });
+      await cidade.fill("São Paulo");
+      await expect(cidade).toBeFocused();
+    }
+    await cadastro.locator("summary").click();
+    const editar = page.getByRole("button", { name: "Editar", exact: true }).last();
+    await editar.click();
+    await conferirCampoDoFormulario(page, form);
+    if (rota === "propriedades") await page.screenshot({ path: testInfo.outputPath("edicao-propriedade.png") });
+    // Repetir no mesmo registro também deve levar de volta aos campos.
+    await editar.click();
+    await conferirCampoDoFormulario(page, form);
+  }
+});
+
+test("direciona aos formulários de usuários e da própria conta", async ({ page }) => {
+  await prepararFormularios(page);
+  await page.goto("/usuarios");
+  await page.getByRole("button", { name: "Novo usuário", exact: true }).click();
+  const form = page.locator("form.user-form");
+  await conferirCampoDoFormulario(page, form);
+  await form.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await page.getByRole("button", { name: "Editar", exact: true }).last().click();
+  await conferirCampoDoFormulario(page, form);
+  await expect(form.getByLabel("Nome", { exact: true })).toHaveValue("Produtor 7");
+  await page.goto("/minha-conta");
+  await page.getByRole("button", { name: "Editar informações" }).click();
+  await conferirCampoDoFormulario(page, page.locator("form.account-form"));
+});
+
+test("reabrir o formulário em edição volta a direcionar aos campos", async ({ page }) => {
+  await prepararFormularios(page);
+  await page.goto("/propriedades");
+  const cadastro = page.locator("details.ui-registration");
+  await page.getByRole("button", { name: "Editar", exact: true }).last().click();
+  await conferirCampoDoFormulario(page, cadastro.locator("form"));
+  await cadastro.locator("summary").click();
+  await expect(cadastro).not.toHaveAttribute("open", "");
+  await cadastro.locator("summary").click();
+  await conferirCampoDoFormulario(page, cadastro.locator("form"));
+});
+
+test("repetir o atalho de cadastro com a mesma URL volta a abrir e direcionar", async ({ page }) => {
+  await prepararFormularios(page);
+  await page.route(`${api}/animais?*`, (route) => json(route, []));
+  await page.goto("/animais");
+  const cadastro = page.locator("details.ui-registration");
+  const atalho = page.getByRole("link", { name: "Cadastrar animal", exact: true });
+  await atalho.click();
+  await conferirCampoDoFormulario(page, cadastro.locator("form"));
+  const nome = cadastro.locator("form input").first();
+  await nome.fill("Rascunho preservado");
+  await atalho.click();
+  await conferirCampoDoFormulario(page, cadastro.locator("form"));
+  await expect(nome).toHaveValue("Rascunho preservado");
+  await cadastro.locator("summary").click();
+  await expect(cadastro).not.toHaveAttribute("open", "");
+  await atalho.click();
+  await expect(cadastro).toHaveAttribute("open", "");
+  await conferirCampoDoFormulario(page, cadastro.locator("form"));
+  await expect(nome).toHaveValue("Rascunho preservado");
+});
+
+test("direciona aos campos de pesagens, produção e desmama", async ({ page }) => {
+  test.setTimeout(60000);
+  await prepararFormularios(page);
+  for (const [aba, criar, form] of [
+    ["pesagens", "Nova pesagem", "form.management-form"],
+    ["producao", "Registrar produção", "form.milk-form"],
+  ]) {
+    await page.goto(`/animais/1?aba=${aba}`);
+    await page.getByRole("button", { name: criar, exact: true }).click();
+    const formulario = page.locator(form);
+    await conferirCampoDoFormulario(page, formulario);
+    await formulario.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await page.getByRole("button", { name: "Editar", exact: true }).last().click();
+    await conferirCampoDoFormulario(page, formulario);
+  }
+  await page.goto("/animais/1?aba=desmama");
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
+  await conferirCampoDoFormulario(page, page.locator("form.management-form"));
+  await page.locator("form.management-form").getByRole("button", { name: "Cancelar", exact: true }).click();
+  await page.getByRole("button", { name: "Concluir", exact: true }).click();
+  await conferirCampoDoFormulario(page, page.locator("form.conclusion-form"));
 });
 
 for (const falhaNoLogout of [false, true]) {

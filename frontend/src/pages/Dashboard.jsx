@@ -1,5 +1,4 @@
 import Button from "../components/ui/Button";
-import CarregamentoPainel from "../components/CarregamentoPainel";
 import { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import DashboardConteudo from "../components/dashboard/DashboardConteudo";
@@ -64,9 +63,6 @@ function Dashboard() {
 
   if (!carregamentoConcluido) {
     if (carregandoPainel) return null;
-    if (tentativa === 0) {
-      return <CarregamentoPainel interno texto="Carregando visão geral do rebanho…" />;
-    }
     return (
       <p className="session-loading inline-loading" role="status">
         Carregando visão geral do rebanho...

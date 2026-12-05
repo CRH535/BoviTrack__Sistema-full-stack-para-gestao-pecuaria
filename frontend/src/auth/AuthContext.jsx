@@ -78,6 +78,18 @@ export function AuthProvider({ children }) {
     }
   }
 
+  async function reautenticar(senha) {
+    if (!usuario || !supabase) throw new Error("Entre novamente na sua conta");
+    const contaId = usuario.id;
+    const { data, error } = await supabase.auth.signInWithPassword({ email: usuario.email, password: senha });
+    if (error) throw new Error("Não foi possível confirmar o login. Confira sua senha e tente novamente.");
+    if (data.user.id !== contaId) {
+      await logout();
+      throw new Error("Entre novamente com a mesma conta administrativa");
+    }
+    definirSessaoAcesso(data.session);
+  }
+
   async function cadastrar({ nome, email, senha }) {
     if (!supabase) throw new Error("Conexão com o Supabase Auth ainda não configurada");
     const { data, error } = await supabase.auth.signUp({
@@ -112,6 +124,7 @@ export function AuthProvider({ children }) {
       carregando,
       encerrandoSessao,
       login,
+      reautenticar,
       cadastrar,
       logout,
       atualizarConta,

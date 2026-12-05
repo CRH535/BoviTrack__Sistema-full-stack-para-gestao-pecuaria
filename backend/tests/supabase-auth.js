@@ -78,4 +78,29 @@ test("Express autentica a identidade no Supabase sem tocar no banco", async (t) 
   assert(consultas.every(([metodo, caminho, chave]) =>
     metodo === "GET" && caminho === "/auth/v1/user" && chave === "sb_publishable_fixture"));
   assert.equal(conectar.mock.callCount(), 0);
+
+  const express = require("express");
+  const { autenticar, exigirAutenticacaoRecente } = require("../middleware/autenticacao");
+  const recente = express();
+  recente.get("/recente", autenticar, exigirAutenticacaoRecente(), (_req, res) => res.json({ ok: true }));
+  const recenteUrl = await iniciar(t, createServer(recente));
+  const agora = Math.floor(Date.now() / 1000);
+  const conta = contas.get("sessao-ana");
+  const codificar = (valor) => Buffer.from(JSON.stringify(valor)).toString("base64url");
+  // Congela o relógio para verificar a fronteira exata dos 15 minutos.
+  t.mock.method(Date, "now", () => agora * 1000);
+  for (const [amr, esperado] of [
+    [[{ method: "password", timestamp: agora - 900 }], 200],
+    [[{ method: "password", timestamp: agora - 901 }], 403],
+    [[{ method: "password", timestamp: agora + 1 }], 403],
+    [[{ method: "token_refresh", timestamp: agora }], 403],
+    [[{ method: "password", timestamp: agora - 901 }, { method: "token_refresh", timestamp: agora }], 403],
+    [[], 403],
+  ]) {
+    const token = `${codificar({ alg: "HS256" })}.${codificar({ sub: conta.id, session_id: "11111111-1111-4111-8111-111111111111", iat: agora, amr })}.fixture`;
+    contas.set(token, conta);
+    const resposta = await fetch(`${recenteUrl}/recente`, { headers: { Authorization: `Bearer ${token}` } });
+    assert.equal(resposta.status, esperado);
+    if (esperado === 403) assert.equal((await resposta.json()).codigo, "REAUTENTICACAO_NECESSARIA");
+  }
 });

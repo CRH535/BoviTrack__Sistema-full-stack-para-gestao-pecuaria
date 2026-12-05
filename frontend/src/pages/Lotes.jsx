@@ -1,3 +1,4 @@
+import useFocoFormulario from "../hooks/useFocoFormulario";
 import Button from "../components/ui/Button";
 import useMensagem from "../hooks/useMensagem";
 import ColecaoRegistros from "../components/ui/ColecaoRegistros";
@@ -11,6 +12,7 @@ import VoltarInicio from "../components/VoltarInicio";
 const CAMPOS_BUSCA = ["nome", "descricao", "propriedade"];
 
 function Lotes() {
+  const [formularioRef, focarFormulario] = useFocoFormulario();
   const [lotes, setLotes] = useState([]);
   const [propriedades, setPropriedades] = useState([]);
   const [animais, setAnimais] = useState([]);
@@ -248,6 +250,7 @@ function Lotes() {
   }
 
   function editarLote(lote) {
+    focarFormulario();
     loteAtivoRef.current = null;
     requisicaoAnimaisRef.current += 1;
     setLoteGerenciado(null);
@@ -315,7 +318,7 @@ function Lotes() {
       )}
 
       <FormularioCadastro titulo="Cadastrar lote" editando={editandoId}>
-        <form className="panel data-form" onSubmit={salvarLote}>
+        <form ref={formularioRef} className="panel data-form" onSubmit={salvarLote}>
           <fieldset
             className="form-fields"
             disabled={processando || carregandoLista}

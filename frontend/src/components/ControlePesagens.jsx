@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import ConfirmacaoExclusao from "./ConfirmacaoExclusao";
 import GraficoPeso from "./GraficoPeso";
 import api from "../services/api";
+import useFocoFormulario from "../hooks/useFocoFormulario";
 import { formatarDataSemFuso, obterDataAtualLocal } from "../utils/datas";
 
 const TIPOS = [
@@ -34,6 +35,7 @@ function gmd(valor) {
 }
 
 function ControlePesagens({ animal, onAtualizarAnimal, refreshKey = 0 }) {
+  const [formularioRef, focarFormulario] = useFocoFormulario();
   const [pesagens, setPesagens] = useState([]);
   const [resumo, setResumo] = useState(RESUMO_VAZIO);
   const [evolucao, setEvolucao] = useState([]);
@@ -95,6 +97,7 @@ function ControlePesagens({ animal, onAtualizarAnimal, refreshKey = 0 }) {
   }
 
   function novo() {
+    focarFormulario();
     setEditando(null);
     setDados({ data_pesagem: obterDataAtualLocal(), peso_kg: "", tipo_pesagem: "ROTINA", metodo: "BALANCA", lote_id: "", observacao: "" });
     setFormulario(true);
@@ -102,6 +105,7 @@ function ControlePesagens({ animal, onAtualizarAnimal, refreshKey = 0 }) {
   }
 
   function editar(item) {
+    focarFormulario();
     setEditando(item.id);
     setDados({
       data_pesagem: String(item.data_pesagem).slice(0, 10),
@@ -155,7 +159,7 @@ function ControlePesagens({ animal, onAtualizarAnimal, refreshKey = 0 }) {
       {erro && <div className="notice notice-error" role="alert">{erro} <Button startIcon="atualizar" type="button" onClick={() => { setErro(""); setCarregando(true); setTentativa((atual) => atual + 1); }}>Tentar novamente</Button></div>}
 
       {formulario && (
-        <form className="panel data-form management-form" onSubmit={salvar}><fieldset className="form-fields" disabled={processando || carregando}>
+        <form ref={formularioRef} className="panel data-form management-form" onSubmit={salvar}><fieldset className="form-fields" disabled={processando || carregando}>
           <div className="management-form-title"><h3>{editando ? "Editar pesagem" : "Nova pesagem"}</h3><p>Animal: {animal.nome}</p></div>
           <div><label htmlFor="controlepesagens-campo-1">Data da pesagem</label><input id="controlepesagens-campo-1" type="date" required value={dados.data_pesagem} onChange={(e) => alterar("data_pesagem", e.target.value)} /></div>
           <div><label htmlFor="controlepesagens-campo-2">Peso (kg)</label><input id="controlepesagens-campo-2" type="number" min="0.01" max="99999999.99" step="0.01" required value={dados.peso_kg} onChange={(e) => alterar("peso_kg", e.target.value)} /></div>

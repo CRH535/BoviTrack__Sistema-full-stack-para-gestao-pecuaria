@@ -1,3 +1,4 @@
+import useFocoFormulario from "../hooks/useFocoFormulario";
 import Button from "../components/ui/Button";
 import useMensagem from "../hooks/useMensagem";
 import ColecaoRegistros from "../components/ui/ColecaoRegistros";
@@ -14,6 +15,7 @@ import { useAuth } from "../auth/useAuth";
 const CAMPOS_BUSCA = ["nome", "cidade", "estado"];
 
 function Propriedades() {
+  const [formularioRef, focarFormulario] = useFocoFormulario();
   const [searchParams] = useSearchParams();
   const climaSolicitado = Number(searchParams.get("clima"));
   const { usuario } = useAuth();
@@ -116,6 +118,7 @@ function Propriedades() {
   }
 
   function editarPropriedade(propriedade) {
+    focarFormulario();
     setEditandoId(propriedade.id);
     setNome(propriedade.nome);
     setCidade(propriedade.cidade);
@@ -215,7 +218,7 @@ function Propriedades() {
       )}
 
       <FormularioCadastro titulo="Cadastrar propriedade" editando={editandoId}>
-        <form className="panel data-form" onSubmit={salvarPropriedade}>
+        <form ref={formularioRef} className="panel data-form" onSubmit={salvarPropriedade}>
           <fieldset
             className="form-fields"
             disabled={processando || carregandoLista}

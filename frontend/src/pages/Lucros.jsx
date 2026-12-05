@@ -1,3 +1,4 @@
+import useFocoFormulario from "../hooks/useFocoFormulario";
 import Button from "../components/ui/Button";
 import { Link } from "react-router-dom";
 import PainelFinanceiro from "../components/financas/PainelFinanceiro";
@@ -42,6 +43,7 @@ const FILTROS_INICIAIS = {
 };
 
 function Lucros() {
+  const [formularioRef, focarFormulario] = useFocoFormulario();
   const [receitas, setReceitas] = useState([]);
   const [despesas, setDespesas] = useState();
   const [propriedades, setPropriedades] = useState([]);
@@ -201,6 +203,7 @@ function Lucros() {
   }
 
   function editarReceita(receita) {
+    focarFormulario();
     setEditandoId(receita.id);
     setFormulario({
       descricao: receita.descricao,
@@ -396,7 +399,7 @@ function Lucros() {
       )}
 
       <FormularioCadastro titulo="Nova receita" editando={editandoId}>
-        <form className="panel data-form revenue-form" onSubmit={salvarReceita}>
+        <form ref={formularioRef} className="panel data-form revenue-form" onSubmit={salvarReceita}>
           <fieldset
             className="form-fields"
             disabled={salvando || processandoExclusao || carregando}

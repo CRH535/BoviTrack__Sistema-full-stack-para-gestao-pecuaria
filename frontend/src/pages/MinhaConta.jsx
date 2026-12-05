@@ -5,8 +5,10 @@ import { useAuth } from "../auth/useAuth";
 import ConfirmacaoExclusao from "../components/ConfirmacaoExclusao";
 import VoltarInicio from "../components/VoltarInicio";
 import api from "../services/api";
+import useFocoFormulario from "../hooks/useFocoFormulario";
 
 function MinhaConta() {
+  const [formularioRef, focarFormulario] = useFocoFormulario();
   const { usuario, atualizarConta, logout } = useAuth();
   const navigate = useNavigate();
   const [editando, setEditando] = useState(false);
@@ -148,14 +150,14 @@ function MinhaConta() {
               </div>
             </dl>
 
-            <Button startIcon="editar" type="button" onClick={() => setEditando(true)}>
+            <Button startIcon="editar" type="button" onClick={() => { setEditando(true); focarFormulario(); }}>
               Editar informações
             </Button>
           </>
         )}
 
         {editando && (
-          <form className="account-form" onSubmit={salvarConta}>
+          <form ref={formularioRef} className="account-form" onSubmit={salvarConta}>
             <div>
               <label htmlFor="account-name">Nome</label>
               <input

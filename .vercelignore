@@ -8,3 +8,18 @@ outputs
 !**/tests/icons.test.js
 **/test-results
 **/playwright-report
+
+# Documentacao e ferramentas operacionais nao sao entradas dos runtimes.
+.github
+docs
+README.md
+AGENTS.md
+scripts
+release
+**/backups
+**/logs
+**/blob-report
+**/.vercel
+**/database/migrations
+**/database/supabase
+**/database/rollback

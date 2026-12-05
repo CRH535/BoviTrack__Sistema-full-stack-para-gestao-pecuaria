@@ -1,3 +1,4 @@
+import useFocoFormulario from "../hooks/useFocoFormulario";
 import Button from "../components/ui/Button";
 import useMensagem from "../hooks/useMensagem";
 import ListaAnimais from "../components/animais/ListaAnimais";
@@ -18,6 +19,7 @@ function obterDataAtualLocal() {
 }
 
 function Animais() {
+  const [formularioRef, focarFormulario] = useFocoFormulario();
   const [animais, setAnimais] = useState([]);
   const [propriedades, setPropriedades] = useState([]);
 
@@ -134,6 +136,7 @@ function Animais() {
   }
 
   function editarAnimal(animal) {
+    focarFormulario();
     setEditandoId(animal.id);
     setNome(animal.nome);
     setNumeroBrinco(animal.numero_brinco || "");
@@ -199,7 +202,7 @@ function Animais() {
       )}
 
       <FormularioCadastro titulo="Cadastrar animal" editando={editandoId}>
-        <form className="panel data-form" onSubmit={salvarAnimal}>
+        <form ref={formularioRef} className="panel data-form" onSubmit={salvarAnimal}>
           <fieldset
             className="form-fields"
             disabled={processando || carregandoLista}

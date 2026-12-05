@@ -2,14 +2,14 @@ const express = require("express");
 const { rotaComBanco, comAtorSupabase } = require("../database/contextoRls");
 const { somenteAdmin, exigirAutenticacaoRecente } = require("../middleware/autenticacao");
 const { excluirUsuarioComDados, obterImpactoExclusaoUsuario } = require("../services/impactoExclusao");
-const { UUID, obterSupabaseAdmin, serializarConta } = require("../services/supabaseAuth");
+const { UUID, executarAdmin, serializarConta } = require("../services/supabaseAuth");
 const { normalizarPaginacao, responderPagina, validarCamposPermitidos, normalizarTextoObrigatorio } = require("../utils/validacoes");
 const { registrarEvento } = require("../utils/log");
 
 const router = express.Router();
 
 router.param("id", (req, res, next, id) => {
-  if (!UUID.test(id)) return res.status(400).json({ mensagem: "Usuário inválido" });
+  if (!UUID.test(id)) return res.status(400).json({ mensagem: "Usuário inválido", codigo: "DADOS_INVALIDOS" });
   req.params.id = id.toLowerCase();
   next();
 });
@@ -28,15 +28,6 @@ function validarDadosConta(body, criacao = false) {
   return { nome: nome.valor, email: email.valor.toLowerCase(), senha: body.senha };
 }
 
-function responderErroAuth(res, erro) {
-  if (["email_exists", "user_already_exists"].includes(erro.code)) {
-    return res.status(409).json({ mensagem: "Este email já está cadastrado" });
-  }
-  if (erro.status === 404) return res.status(404).json({ mensagem: "Usuário não encontrado" });
-  if (erro.code === "weak_password") return res.status(400).json({ mensagem: "A senha não atende aos requisitos do Supabase Auth" });
-  throw erro;
-}
-
 async function conferirSessao(req, res, next) {
   await comAtorSupabase(req, () => undefined);
   next();
@@ -44,11 +35,10 @@ async function conferirSessao(req, res, next) {
 
 router.post("/usuarios", somenteAdmin, conferirSessao, async (req, res) => {
   const dados = validarDadosConta(req.body, true);
-  if (dados.erro) return res.status(400).json({ mensagem: dados.erro });
-  const { data, error } = await obterSupabaseAdmin().createUser({
+  if (dados.erro) return res.status(400).json({ mensagem: dados.erro, codigo: "DADOS_INVALIDOS" });
+  const { data } = await executarAdmin("createUser", {
     email: dados.email, password: dados.senha, email_confirm: true, user_metadata: { nome: dados.nome },
   });
-  if (error) return responderErroAuth(res, error);
   registrarEvento("info", "usuario_criado_por_admin", { request_id: req.id, administrador_id: req.usuario.id, usuario_id: data.user.id });
   res.status(201).json({ mensagem: "Usuário cadastrado com sucesso!", usuario: serializarConta(data.user) });
 });
@@ -71,8 +61,8 @@ router.get("/usuarios/me/exclusao-preview", rotaComBanco(async (req, res, client
 function excluirConta(obterId) {
   return rotaComBanco(async (req, res, cliente, responder) => {
     const campos = validarCamposPermitidos(req.body || {}, ["confirmacao"]);
-    if (campos.erro) return responder(400, { mensagem: campos.erro });
-    if (req.body?.confirmacao !== "EXCLUIR") return responder(400, { mensagem: "Digite EXCLUIR para confirmar a exclusão da conta" });
+    if (campos.erro) return responder(400, { mensagem: campos.erro, codigo: "DADOS_INVALIDOS" });
+    if (req.body?.confirmacao !== "EXCLUIR") return responder(400, { mensagem: "Digite EXCLUIR para confirmar a exclusão da conta", codigo: "CONFIRMACAO_INVALIDA" });
     const alvo = obterId(req);
     if (req.usuario.perfil === "admin" && alvo === req.usuario.id) {
       return responder(403, { mensagem: "O administrador não pode excluir a própria conta" });
@@ -103,29 +93,25 @@ router.get("/usuarios/:id/exclusao-preview", somenteAdmin, exigirAutenticacaoRec
 
 router.put("/usuarios/:id", somenteAdmin, conferirSessao, async (req, res) => {
   const dados = validarDadosConta(req.body);
-  if (dados.erro) return res.status(400).json({ mensagem: dados.erro });
-  const { data, error } = await obterSupabaseAdmin().updateUserById(req.params.id, {
+  if (dados.erro) return res.status(400).json({ mensagem: dados.erro, codigo: "DADOS_INVALIDOS" });
+  const { data } = await executarAdmin("updateUserById", req.params.id, {
     email: dados.email, user_metadata: { nome: dados.nome },
   });
-  if (error) return responderErroAuth(res, error);
   registrarEvento("info", "usuario_editado_por_admin", { request_id: req.id, administrador_id: req.usuario.id, usuario_id: req.params.id });
   res.json({ mensagem: "Usuário atualizado com sucesso!", usuario: serializarConta(data.user) });
 });
 
 router.put("/usuarios/:id/ativo", somenteAdmin, exigirAutenticacaoRecente(), conferirSessao, async (req, res) => {
   const campos = validarCamposPermitidos(req.body, ["ativo"]);
-  if (campos.erro) return res.status(400).json({ mensagem: campos.erro });
+  if (campos.erro) return res.status(400).json({ mensagem: campos.erro, codigo: "DADOS_INVALIDOS" });
   const { ativo } = req.body;
-  if (typeof ativo !== "boolean") return res.status(400).json({ mensagem: "O campo ativo deve ser verdadeiro ou falso" });
-  const admin = obterSupabaseAdmin();
-  const alvo = await admin.getUserById(req.params.id);
-  if (alvo.error) return responderErroAuth(res, alvo.error);
+  if (typeof ativo !== "boolean") return res.status(400).json({ mensagem: "O campo ativo deve ser verdadeiro ou falso", codigo: "DADOS_INVALIDOS" });
+  const alvo = await executarAdmin("getUserById", req.params.id);
   if (serializarConta(alvo.data.user).perfil === "admin") {
-    return res.status(403).json({ mensagem: "A conta do administrador não pode ser desativada por esta rota" });
+    return res.status(403).json({ mensagem: "A conta do administrador não pode ser desativada por esta rota", codigo: "CONTA_ADMIN_PROTEGIDA" });
   }
 
-  const { data, error } = await admin.updateUserById(req.params.id, { ban_duration: ativo ? "none" : "876000h" });
-  if (error) return responderErroAuth(res, error);
+  const { data } = await executarAdmin("updateUserById", req.params.id, { ban_duration: ativo ? "none" : "876000h" });
   registrarEvento("aviso", "usuario_status_alterado", { request_id: req.id, administrador_id: req.usuario.id, usuario_id: req.params.id, ativo });
   res.json({ mensagem: ativo ? "Usuário ativado com sucesso!" : "Usuário desativado com sucesso!", usuario: serializarConta(data.user) });
 });

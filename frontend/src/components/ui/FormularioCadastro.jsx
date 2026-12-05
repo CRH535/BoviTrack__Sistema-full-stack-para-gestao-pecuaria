@@ -1,21 +1,23 @@
 import { useEffect, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import IconeImagem from "../IconeImagem";
+import { direcionarFormulario } from "../../hooks/useFocoFormulario";
 export default function FormularioCadastro({ titulo, editando, children }) {
   const ref = useRef(null);
   const [params] = useSearchParams();
+  const { key: navegacao } = useLocation();
   const solicitado = params.get("novo") === "1";
   useEffect(() => {
     if (editando || solicitado) {
+      const aberto = ref.current.open;
       ref.current.open = true;
-      ref.current
-        .querySelector("input, select")
-        ?.focus({ preventScroll: true });
-      ref.current.scrollIntoView({ block: "nearest", behavior: "instant" });
+      if (solicitado && aberto) direcionarFormulario(ref.current);
     }
-  }, [editando, solicitado]);
+  }, [editando, solicitado, navegacao]);
   return (
-    <details ref={ref} className="panel ui-registration">
+    <details ref={ref} className="panel ui-registration" onToggle={(evento) => {
+      if (evento.currentTarget.open) direcionarFormulario(evento.currentTarget);
+    }}>
       <summary>
         <span>
           <IconeImagem nome="mais" />

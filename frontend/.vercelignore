@@ -1,0 +1,16 @@
+# Regras relativas ao Root Directory frontend, inclusive uploads via CLI.
+.git
+.vercel
+.env*
+node_modules
+dist
+dist-ssr
+coverage
+logs
+test-results
+playwright-report
+blob-report
+playwright*.config.js
+tests/*
+# O prebuild le src/, public/ e index.html; precisa deste teste.
+!tests/icons.test.js

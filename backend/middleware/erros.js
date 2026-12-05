@@ -20,6 +20,9 @@ function tratarErros(erro, req, res, next) {
   }
 
   const status = Number.isInteger(erro?.status) ? erro.status : 500;
+  if (["ADMIN_AUTH_INDISPONIVEL", "EMAIL_DUPLICADO", "DADOS_INVALIDOS", "USUARIO_NAO_ENCONTRADO"].includes(erro?.codigo)) {
+    return res.status(status).json({ mensagem: erro.message, codigo: erro.codigo });
+  }
   if (erro?.codigo === "SESSAO_INVALIDA") {
     return res.status(401).json({ mensagem: erro.message, codigo: erro.codigo });
   }

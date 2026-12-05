@@ -1,10 +1,12 @@
 import Button from "../components/ui/Button";
 import useMensagem from "../hooks/useMensagem";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useAuth } from "../auth/useAuth";
 import ConfirmacaoExclusao from "../components/ConfirmacaoExclusao";
 import VoltarInicio from "../components/VoltarInicio";
 import api from "../services/api";
 import PasswordInput from "../components/PasswordInput";
+import useFocoFormulario from "../hooks/useFocoFormulario";
 
 const formularioInicial = {
   nome: "",
@@ -14,6 +16,7 @@ const formularioInicial = {
 };
 
 function Usuarios() {
+  const [formularioRef, focarFormulario] = useFocoFormulario();
   const [usuarios, setUsuarios] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erroLista, setErroLista] = useState(false);
@@ -27,6 +30,57 @@ function Usuarios() {
   const [impactoExclusao, setImpactoExclusao] = useState(null);
   const [carregandoImpacto, setCarregandoImpacto] = useState(false);
   const [erroImpacto, setErroImpacto] = useState("");
+  const [erroEnvio, setErroEnvio] = useState("");
+  const [alterando, setAlterando] = useState(false);
+  const trava = useRef(false);
+  const previaAtual = useRef(0);
+  const { usuario: administrador, reautenticar } = useAuth();
+  const [pendente, setPendente] = useState(null);
+  const [senhaLogin, setSenhaLogin] = useState("");
+  const [autenticando, setAutenticando] = useState(false);
+  const [loginConfirmado, setLoginConfirmado] = useState(false);
+  const ocupado = salvando || excluindo || alterando || carregandoImpacto || Boolean(pendente);
+
+  function tratarReautenticacao(erro, operacao) {
+    if (erro.response?.data?.codigo !== "REAUTENTICACAO_NECESSARIA") return false;
+    previaAtual.current += 1;
+    setUsuarioParaExcluir(null);
+    setImpactoExclusao(null);
+    setErroImpacto("");
+    setErroEnvio("");
+    setSenhaLogin("");
+    setCarregandoImpacto(false);
+    setLoginConfirmado(false);
+    setPendente({ ...operacao, administradorId: administrador.id });
+    setMensagem("Entre novamente com a mesma conta para continuar. A operação ainda precisa de confirmação.", true);
+    return true;
+  }
+
+  async function confirmarLogin(evento) {
+    evento.preventDefault();
+    if (trava.current) return;
+    trava.current = true;
+    setAutenticando(true);
+    try {
+      await reautenticar(senhaLogin);
+      setLoginConfirmado(true);
+      setMensagem("Login confirmado. Retome a operação e revise a confirmação.");
+    } catch (erro) {
+      setMensagem(erro.message, true);
+    } finally {
+      setSenhaLogin("");
+      setAutenticando(false);
+      trava.current = false;
+    }
+  }
+
+  async function retomarOperacao() {
+    if (!loginConfirmado || pendente?.administradorId !== administrador.id) return;
+    const operacao = pendente;
+    setPendente(null);
+    if (operacao.tipo === "excluir") await abrirExclusaoUsuario(operacao.usuario);
+    else await alterarSituacao(operacao.usuario);
+  }
 
   const carregarUsuarios = useCallback(
     () =>
@@ -65,6 +119,7 @@ function Usuarios() {
   }
 
   function abrirNovoUsuario() {
+    focarFormulario();
     setFormulario(formularioInicial);
     setEditandoId(null);
     setModo("novo");
@@ -72,6 +127,7 @@ function Usuarios() {
   }
 
   function abrirEdicao(usuario) {
+    focarFormulario();
     setFormulario({
       nome: usuario.nome,
       email: usuario.email,
@@ -91,7 +147,7 @@ function Usuarios() {
 
   async function salvarUsuario(evento) {
     evento.preventDefault();
-    if (salvando) return;
+    if (trava.current || ocupado) return;
     setMensagem("");
 
     const nome = formulario.nome.trim();
@@ -119,6 +175,7 @@ function Usuarios() {
       }
     }
 
+    trava.current = true;
     setSalvando(true);
 
     try {
@@ -139,17 +196,20 @@ function Usuarios() {
       );
     } finally {
       setSalvando(false);
+      trava.current = false;
     }
   }
 
   async function alterarSituacao(usuario) {
+    if (trava.current) return;
     const acao = usuario.ativo ? "desativar" : "ativar";
     const confirmar = window.confirm(
       `Tem certeza que deseja ${acao} ${usuario.nome}?`,
     );
 
     if (!confirmar) return;
-
+    trava.current = true;
+    setAlterando(true);
     try {
       const resposta = await api.put(`/usuarios/${usuario.id}/ativo`, {
         ativo: !usuario.ativo,
@@ -157,62 +217,79 @@ function Usuarios() {
       setMensagem(resposta.data.mensagem);
       await recarregarUsuarios();
     } catch (erro) {
+      if (tratarReautenticacao(erro, { tipo: "situacao", usuario })) return;
       setMensagem(
         erro.response?.data?.mensagem || "Erro ao alterar situação do usuário",
         true,
       );
+    } finally {
+      trava.current = false;
+      setAlterando(false);
     }
   }
 
   async function excluirUsuario() {
-    if (!usuarioParaExcluir || !impactoExclusao) return;
+    if (trava.current || !usuarioParaExcluir || !impactoExclusao || carregandoImpacto || erroImpacto) return;
 
+    trava.current = true;
     setExcluindo(true);
+    setErroEnvio("");
     setMensagem("");
 
     try {
-      const resposta = await api.delete(`/usuarios/${usuarioParaExcluir.id}`);
-      setUsuarios((atuais) =>
-        atuais.filter((usuario) => usuario.id !== usuarioParaExcluir.id),
-      );
+      const resposta = await api.delete(`/usuarios/${usuarioParaExcluir.id}`, { data: { confirmacao: "EXCLUIR" } });
       setMensagem(resposta.data.mensagem);
-      fecharExclusaoUsuario();
+      setUsuarioParaExcluir(null);
+      setImpactoExclusao(null);
+      await recarregarUsuarios();
     } catch (erro) {
-      setErroImpacto(
+      if (tratarReautenticacao(erro, { tipo: "excluir", usuario: usuarioParaExcluir })) return;
+      setErroEnvio(
         erro.response?.data?.mensagem || "Erro ao excluir usuário",
       );
     } finally {
       setExcluindo(false);
+      trava.current = false;
     }
   }
 
   async function abrirExclusaoUsuario(usuario) {
+    if (trava.current) return;
+    const requisicao = ++previaAtual.current;
     setUsuarioParaExcluir(usuario);
     setImpactoExclusao(null);
     setErroImpacto("");
+    setErroEnvio("");
     setCarregandoImpacto(true);
 
     try {
       const resposta = await api.get(
         `/usuarios/${usuario.id}/exclusao-preview`,
       );
+      if (requisicao !== previaAtual.current) return;
       setImpactoExclusao(resposta.data);
       setCarregandoImpacto(false);
     } catch (erro) {
+      if (requisicao !== previaAtual.current) return;
+      if (tratarReautenticacao(erro, { tipo: "excluir", usuario })) return;
       setErroImpacto(
         erro.response?.data?.mensagem ||
           "Não foi possível verificar os registros relacionados.",
       );
       setCarregandoImpacto(false);
+    } finally {
+      if (requisicao === previaAtual.current) setCarregandoImpacto(false);
     }
   }
 
   function fecharExclusaoUsuario() {
     if (excluindo) return;
+    previaAtual.current += 1;
     setUsuarioParaExcluir(null);
     setImpactoExclusao(null);
     setCarregandoImpacto(false);
     setErroImpacto("");
+    setErroEnvio("");
   }
 
   return (
@@ -226,7 +303,7 @@ function Usuarios() {
 
         <div className="page-header-actions">
           {!modo && (
-            <Button startIcon="mais" type="button" onClick={abrirNovoUsuario}>
+            <Button startIcon="mais" type="button" onClick={abrirNovoUsuario} disabled={ocupado}>
               Novo usuário
             </Button>
           )}
@@ -243,8 +320,23 @@ function Usuarios() {
         </p>
       )}
 
+      {pendente && pendente.administradorId === administrador.id && (
+        <section className="panel admin-reauth" aria-label="Entrar novamente">
+          <h2>Confirme seu login</h2>
+          <p>Entre novamente como {administrador.email}. Você continuará em /usuarios e deverá confirmar a operação.</p>
+          {!loginConfirmado ? (
+            <form onSubmit={confirmarLogin}>
+              <label htmlFor="senha-reautenticacao">Senha da conta administrativa</label>
+              <PasswordInput id="senha-reautenticacao" value={senhaLogin} onChange={(evento) => setSenhaLogin(evento.target.value)} autoComplete="current-password" disabled={autenticando} required />
+              <Button type="submit" disabled={autenticando} loading={autenticando}>Entrar novamente</Button>
+            </form>
+          ) : <Button type="button" onClick={retomarOperacao}>Retomar operação</Button>}
+          <Button type="button" className="button-secondary" disabled={autenticando} onClick={() => { setPendente(null); setSenhaLogin(""); setMensagem(""); }}>Cancelar operação</Button>
+        </section>
+      )}
+
       {modo && (
-        <form className="panel user-form" onSubmit={salvarUsuario}>
+        <form ref={formularioRef} className="panel user-form" onSubmit={salvarUsuario}>
           <fieldset className="form-fields" disabled={salvando}>
             <h2>{modo === "novo" ? "Novo usuário" : "Editar usuário"}</h2>
 
@@ -359,6 +451,7 @@ function Usuarios() {
                     className="button-secondary button-small"
                     type="button"
                     onClick={() => abrirEdicao(usuario)}
+                    disabled={ocupado}
                   >
                     Editar
                   </Button>
@@ -369,6 +462,7 @@ function Usuarios() {
                         className="button-small"
                         type="button"
                         onClick={() => alterarSituacao(usuario)}
+                        disabled={ocupado}
                       >
                         {usuario.ativo ? "Desativar" : "Ativar"}
                       </Button>
@@ -376,6 +470,7 @@ function Usuarios() {
                         className="button-danger button-small"
                         type="button"
                         onClick={() => abrirExclusaoUsuario(usuario)}
+                        disabled={ocupado}
                       >
                         Excluir usuário
                       </Button>
@@ -393,13 +488,17 @@ function Usuarios() {
       )}
 
       <ConfirmacaoExclusao
+        key={usuarioParaExcluir?.id || "fechado"}
         aberto={Boolean(usuarioParaExcluir)}
         titulo={`Excluir ${usuarioParaExcluir?.nome || "usuário"}?`}
         mensagem="Esta ação é permanente. Revise a conta e todos os dados vinculados que serão apagados."
         impacto={impactoExclusao}
         impactoObrigatorio
+        confirmacaoExigida="EXCLUIR"
         carregandoImpacto={carregandoImpacto}
         erroImpacto={erroImpacto}
+        erroEnvio={erroEnvio}
+        onRecarregarImpacto={() => abrirExclusaoUsuario(usuarioParaExcluir)}
         processando={excluindo}
         rotuloConfirmar="Excluir usuário e registros"
         rotuloProcessando="Excluindo usuário e registros..."

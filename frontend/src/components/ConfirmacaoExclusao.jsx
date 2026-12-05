@@ -10,6 +10,8 @@ function ConfirmacaoExclusao({
   impactoObrigatorio = false,
   carregandoImpacto = false,
   erroImpacto = "",
+  erroEnvio = "",
+  onRecarregarImpacto,
   rotuloConfirmar = "Confirmar exclusão",
   rotuloProcessando = "Excluindo...",
   processando = false,
@@ -99,8 +101,11 @@ function ConfirmacaoExclusao({
           <div className="deletion-impact-error" role="alert">
             <strong>Exclusão bloqueada por segurança.</strong>
             <span>{erroImpacto}</span>
+            {onRecarregarImpacto && <Button type="button" onClick={onRecarregarImpacto} disabled={processando || carregandoImpacto}>Tentar carregar prévia novamente</Button>}
           </div>
         )}
+
+        {erroEnvio && <p role="alert" className="notice notice-error">{erroEnvio}</p>}
 
         {impactoObrigatorio && impacto && (
           <ResumoImpactoExclusao impacto={impacto} />

@@ -1,0 +1,13 @@
+# Regras relativas ao Root Directory backend, inclusive uploads via CLI.
+.git
+.vercel
+.env*
+node_modules
+backups
+logs
+coverage
+tests
+scripts
+database/migrations
+database/supabase
+database/rollback

@@ -37,7 +37,7 @@ function App() {
 
   return (
     <AppErrorBoundary key={chave}>
-      <Suspense fallback={<CarregamentoPainel />}>
+      <Suspense fallback={null}>
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/cadastro" element={<Cadastro />} />

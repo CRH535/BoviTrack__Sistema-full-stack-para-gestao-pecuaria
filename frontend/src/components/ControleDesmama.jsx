@@ -1,6 +1,7 @@
 import Button from "./ui/Button";
 import { useEffect, useMemo, useState } from "react";
 import api from "../services/api";
+import useFocoFormulario from "../hooks/useFocoFormulario";
 import { calcularDiasEntreDatas, formatarDataSemFuso, obterDataAtualLocal } from "../utils/datas";
 
 const TIPOS = [
@@ -12,6 +13,8 @@ const STATUS = { PLANEJADA: "Planejada", EM_ANDAMENTO: "Em andamento", CONCLUIDA
 const ROTULOS_TIPO = Object.fromEntries(TIPOS);
 
 function ControleDesmama({ animal, onPesagemCriada }) {
+  const [formularioRef, focarFormulario] = useFocoFormulario();
+  const [conclusaoRef, focarConclusao] = useFocoFormulario();
   const [eventos, setEventos] = useState([]);
   const [statusAtual, setStatusAtual] = useState("NAO_DESMAMADO");
   const [alertas, setAlertas] = useState([]);
@@ -70,12 +73,14 @@ function ControleDesmama({ animal, onPesagemCriada }) {
   function alterarConclusao(campo, valor) { setDadosConclusao((atual) => ({ ...atual, [campo]: valor })); }
 
   function planejar() {
+    focarFormulario();
     setEditando(null);
     setDados({ data_planejada: obterDataAtualLocal(), tipo_desmama: "CONVENCIONAL", mae_id: animal.mae_id || "", lote_destino_id: "", status: "PLANEJADA", data_inicio: "", data_fim: "", suplementacao: "", observacao: "" });
     setFormulario(true); setErro("");
   }
 
   function editar(item) {
+    focarFormulario();
     setEditando(item.id);
     setDados({ data_planejada: String(item.data_planejada).slice(0, 10), tipo_desmama: item.tipo_desmama, mae_id: item.mae_id || "", lote_destino_id: item.lote_destino_id || "", status: item.status, data_inicio: item.data_inicio ? String(item.data_inicio).slice(0, 10) : "", data_fim: item.data_fim ? String(item.data_fim).slice(0, 10) : "", suplementacao: item.suplementacao || "", observacao: item.observacao || "" });
     setFormulario(true);
@@ -95,6 +100,7 @@ function ControleDesmama({ animal, onPesagemCriada }) {
   }
 
   function abrirConclusao(item) {
+    focarConclusao();
     setConclusao(item);
     setDadosConclusao({ data_desmama: obterDataAtualLocal(), data_fim: obterDataAtualLocal(), peso_kg: "", metodo: "BALANCA", lote_destino_id: item.lote_destino_id || "", observacao: item.observacao || "" });
   }
@@ -138,7 +144,7 @@ function ControleDesmama({ animal, onPesagemCriada }) {
 
       {dados.tipo_desmama === "PRECOCE" && formulario && <p className="notice notice-warning">Desmama precoce exige atenção ao manejo nutricional e às condições do sistema de produção.</p>}
       {formulario && (
-        <form className="panel data-form management-form" onSubmit={salvar}><fieldset className="form-fields" disabled={processando || carregando}>
+        <form ref={formularioRef} className="panel data-form management-form" onSubmit={salvar}><fieldset className="form-fields" disabled={processando || carregando}>
           <div className="management-form-title"><h3>{editando ? "Editar planejamento" : "Planejar desmama"}</h3></div>
           <div><label htmlFor="controledesmama-campo-1">Data planejada</label><input id="controledesmama-campo-1" type="date" required value={dados.data_planejada} onChange={(e) => alterar("data_planejada", e.target.value)} /></div>
           <div><label htmlFor="controledesmama-campo-2">Tipo</label><select id="controledesmama-campo-2" value={dados.tipo_desmama} onChange={(e) => alterar("tipo_desmama", e.target.value)}>{TIPOS.map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}</select></div>
@@ -153,7 +159,7 @@ function ControleDesmama({ animal, onPesagemCriada }) {
       )}
 
       {conclusao && (
-        <form className="panel data-form management-form conclusion-form" onSubmit={concluir}><fieldset className="form-fields" disabled={processando || carregando}>
+        <form ref={conclusaoRef} className="panel data-form management-form conclusion-form" onSubmit={concluir}><fieldset className="form-fields" disabled={processando || carregando}>
           <div className="management-form-title"><h3>Concluir {conclusao.tipo_desmama === "TEMPORARIA" ? "período temporário" : "desmama"}</h3></div>
           {conclusao.tipo_desmama === "TEMPORARIA" ? <div><label htmlFor="controledesmama-campo-10">Data de fim</label><input id="controledesmama-campo-10" required type="date" value={dadosConclusao.data_fim} onChange={(e) => alterarConclusao("data_fim", e.target.value)} /></div> : <><div><label htmlFor="controledesmama-campo-11">Data real da desmama</label><input id="controledesmama-campo-11" required type="date" value={dadosConclusao.data_desmama} onChange={(e) => alterarConclusao("data_desmama", e.target.value)} /></div><div><label htmlFor="controledesmama-campo-12">Peso na desmama (kg)</label><input id="controledesmama-campo-12" required min="0.01" max="99999999.99" step="0.01" type="number" value={dadosConclusao.peso_kg} onChange={(e) => alterarConclusao("peso_kg", e.target.value)} /></div><div><label htmlFor="controledesmama-campo-13">Método da pesagem</label><select id="controledesmama-campo-13" value={dadosConclusao.metodo} onChange={(e) => alterarConclusao("metodo", e.target.value)}><option value="BALANCA">Balança</option><option value="FITA">Fita de pesagem</option><option value="ESTIMATIVA">Estimativa</option><option value="OUTRO">Outro</option></select></div></>}
           <div><label htmlFor="controledesmama-campo-14">Lote de destino</label><select id="controledesmama-campo-14" value={dadosConclusao.lote_destino_id} onChange={(e) => alterarConclusao("lote_destino_id", e.target.value)}><option value="">Não informado</option>{lotes.map((lote) => <option key={lote.id} value={lote.id}>{lote.nome}</option>)}</select></div>

@@ -2,7 +2,6 @@ import Button from "../components/ui/Button";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import api from "../services/api";
-import CarregamentoPainel from "../components/CarregamentoPainel";
 import IlustracaoModulo from "../components/IlustracaoModulo";
 const ControlePesagens = lazy(() => import("../components/ControlePesagens"));
 const ControleDesmama = lazy(() => import("../components/ControleDesmama"));
@@ -77,7 +76,6 @@ export default function FichaAnimal() {
   });
   if (carregando) {
     if (carregandoPainel) return null;
-    if (tentativa === 0) return <CarregamentoPainel interno texto="Carregando ficha do animal…" />;
     return <Carregamento texto="Carregando ficha do animal..." />;
   }
   if (!animal)

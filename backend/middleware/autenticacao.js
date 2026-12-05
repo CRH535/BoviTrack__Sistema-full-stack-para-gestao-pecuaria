@@ -46,7 +46,7 @@ async function autenticar(req, res, next) {
 
 function somenteAdmin(req, res, next) {
   if (req.usuario?.perfil !== "admin") {
-    return res.status(403).json({ mensagem: "Acesso restrito ao administrador" });
+    return res.status(403).json({ mensagem: "Acesso restrito ao administrador", codigo: "SEM_PERMISSAO" });
   }
 
   next();

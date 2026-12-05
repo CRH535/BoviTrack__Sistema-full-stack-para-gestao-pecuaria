@@ -5,6 +5,7 @@ import GraficoProducaoLeite from "./GraficoProducaoLeite";
 import IconeImagem from "./IconeImagem";
 import IlustracaoModulo from "./IlustracaoModulo";
 import api from "../services/api";
+import useFocoFormulario from "../hooks/useFocoFormulario";
 import { formatarDataSemFuso, obterDataAtualLocal } from "../utils/datas";
 
 const TURNOS = [
@@ -34,6 +35,7 @@ function formatarLitros(valor) {
 }
 
 function ControleLeiteiro({ animal }) {
+  const [formularioRef, focarFormulario] = useFocoFormulario();
   const id = animal.id;
 
   const [producoes, setProducoes] = useState([]);
@@ -152,6 +154,7 @@ function ControleLeiteiro({ animal }) {
   }
 
   function abrirNovoRegistro() {
+    focarFormulario();
     limparFormulario();
     setMensagem("");
     setErro("");
@@ -159,6 +162,7 @@ function ControleLeiteiro({ animal }) {
   }
 
   function editarProducao(producao) {
+    focarFormulario();
     setData(producao.data ? String(producao.data).slice(0, 10) : "");
     setTurno(producao.turno);
     setQuantidade(producao.quantidade_litros);
@@ -349,7 +353,7 @@ function ControleLeiteiro({ animal }) {
         </div>
 
         {formularioAberto && (
-          <form className="panel data-form milk-form" onSubmit={salvarProducao}>
+          <form ref={formularioRef} className="panel data-form milk-form" onSubmit={salvarProducao}>
             <fieldset className="form-fields" disabled={processando}>
               <div className="milk-form-title">
                 <h3>{editandoId ? "Editar produção" : "Registrar produção"}</h3>
