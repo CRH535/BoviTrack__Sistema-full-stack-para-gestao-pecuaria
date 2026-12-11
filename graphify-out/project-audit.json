@@ -1,14 +1,13 @@
 {
-  "generated_at": "2026-12-05T14:36:12.119Z",
+  "generated_at": "2026-12-10T23:20:35.122Z",
   "branch": "feat/carregamento-bovitrack",
-  "base_commit": "68738d859cc733d66c326918a93325cd370f355b",
+  "base_commit": "3ef675526bffc3dd3ea3e0de6a3c38196d8bbb01",
   "dirty_sources": [
-    "M .gitignore",
-    " M AGENTS.md",
-    "?? scripts/atualizar-graphify.cjs"
+    "M README.md",
+    " M backend/package.json"
   ],
-  "nodes": 1979,
-  "edges": 3557,
+  "nodes": 1980,
+  "edges": 3558,
   "sql_total": 28,
   "sql_covered": 28,
   "code_total": 188,
@@ -19,10 +18,10 @@
     "frontend_ativo": 380,
     "backend_ativo": 299,
     "teste": 267,
-    "legado_fora_do_runtime_principal": 33,
     "operacional": 471,
-    "fora_dos_entrypoints_mapeados": 290,
+    "fora_dos_entrypoints_mapeados": 291,
     "compatibilidade_legada": 1,
+    "legado_fora_do_runtime_principal": 33,
     "documentacao": 113,
     "sql_migracao_ou_historico": 93,
     "sql_rollback_manual": 1,
@@ -31,7 +30,7 @@
   "fixes": [
     "Import em node -e resolvido contra o cwd raiz: frontend/playwright.config.js."
   ],
-  "preserved_source_files": 309,
+  "preserved_source_files": 310,
   "source_sha256": {
     ".codex/hooks.json": "5c56904ad72f281344606ab892ca1e5488d73d1ba4dbb60149e74e1ea7ba7899",
     ".codex/skills/graphify/.graphify_version": "a0207dc03a8067cb3ae38ebf02d54ae6bfd0fd2d30cd5ac5ac922d5bbf7d0743",
@@ -48,7 +47,7 @@
     ".gitignore": "680161366f08963cca55e59da7f96157e4ae69f7fd716ff7bcbd6dbb4efbf547",
     ".vercelignore": "89f935f6159de2c737ca71e3fbf8aff1732f86d5e0775ecb53c8bdfee0123440",
     "AGENTS.md": "b249bfb5fc5efa2c493e2db077d8bcd7a964bf7bcd2b89dfb814641d1c4e507d",
-    "README.md": "54dc71208d1392c88f4632be4c1ffa1efd2ff2bdf08901f3aefe4cde4d460264",
+    "README.md": "3f92059127d727a53280a5d693865908ef6e259337d9fc3bb49a680a30dd3cae",
     "backend/.env.example": "5217b23ebd950794bf8f24b3c068e6ff4a3c81f490b3a756de557d5cfc2dd74c",
     "backend/.gitignore": "2464ef1cf241efdf468e53bfa41fc4369eac5afed78b6e58df121c740df5aff0",
     "backend/.vercelignore": "deda469a7681180cced32cd63bbb09871ff92342f457cfb5c7fa3766bd947095",
@@ -100,7 +99,7 @@
     "backend/middleware/rateLimit.js": "0bd3b4736d7c093252a5cc7a0a45f2d53465971abb08f2e9ff60e3e5bb5d5fbb",
     "backend/middleware/validacao.js": "bdc55a89deb840b741b4d633c70ca958f59f0ad1c6208ba4c979d72a8a2822b9",
     "backend/package-lock.json": "c3b6083e276d1ebc58fedd9063593aa1af893434539810ccbb69f521e4581597",
-    "backend/package.json": "52444ecdf2f4f78839cfd6de0b6cda7c3e3434eede2d5fa301a687bb88ed3e52",
+    "backend/package.json": "7bbe5c15c4824d661776a0850f05d4504de07a18cfc3b7c493322651002d8626",
     "backend/routes/animaisRoutes.js": "4b5a69b378aa004386a4660e6a7837694fcc929be80e82c280a07cc437bc4e4d",
     "backend/routes/authRoutes.js": "4d136922c54207cf92daa1c95050f9e479f9d3978d527bf978356c1672ced4c6",
     "backend/routes/climaRoutes.js": "ecb8a7110fce2f34aa2b7f15b120f5e54674a2bc5a63a5f7df78c68a5f1cfe5a",
@@ -164,6 +163,7 @@
     "backend/utils/log.js": "19e29a09a8510474220abbf1410d811da9ebe0ccaacc1706622391be70181b2b",
     "backend/utils/rede.js": "72da08cea7e6ade7892f7a0514871a3cb69204efc1b832cb9417663fb7e2f1e7",
     "backend/utils/validacoes.js": "0d35ba9ecd5883dafeba7d09bdb93188925ec2df3e4ba23408d09a9ea1b8b97f",
+    "docs/BoviTrack-Obsidian.zip": "842d2f10993440d9ba9761f224cdea7f3690038f72c2627be653b16a8b43e1c6",
     "docs/administracao-validacao.md": "698ae5e8516995d3a65f85b334e5715e09bcd64c3228a0a32edbc37aebfff25e",
     "docs/auditoria-seguranca-privacidade-2026-12-04.md": "fef2f34738655c83839e0629a4235b415b53a390d4e304fabf912d337d9be5f0",
     "frontend/.env.example": "122c833782ac2b2c04e8872ab337c3c6b693a2237c199dffc4fa395a91d9db70",
@@ -314,6 +314,7 @@
     "release/maintenance/backend/package.json": "76108010f411cddf702e552a90748cc03c9fd044efda5a58069a6f09da053af7",
     "release/maintenance/backend/vercel.json": "29af706f6ac8071ff9781465f1ccbb410c7c2e80fb3580a41d2b5d3fb4321b50",
     "release/production-config.example": "8cb38617cbf50ffdf4355444724e9ed37173c783aafe70bfedf8d65ce553c347",
+    "scripts/atualizar-graphify.cjs": "c0456e988e3e9e3b052ef1861cd95057ffee0f797ffdb4b688514c77ccbbffd1",
     "scripts/backup-production-readonly.cjs": "b63d185359b26d151e22f6c048f00658fbcc9d1afaa65494552d92d64a15d112",
     "scripts/backup-restore-homologacao.cjs": "33e0c48b9c0265985fbed01ae3187a0af272c6cb346c10a5b9fd72417d357e20",
     "scripts/check-fk-indexes-local.cjs": "2e1b4ca32cbb3ec2c343105fba63962997a362a27ae5fd7e6c26dff52f41b636",
@@ -340,8 +341,7 @@
     "scripts/test-supabase-homologacao-guard.cjs": "7b12693b935269d0d507087e9fd0ff87093ec56a5fcc5ae31cb6c324a7ebd8bd",
     "scripts/test-supabase-homologacao.cjs": "0a9dad645a69e0d5e6bae6d0cc8b886412b215bc3a681527de4fe91a5dbd5239",
     "scripts/test-supabase-isolated.cjs": "d6f9f555d46546c9f23edd100a9f5e362ebbcbd4d5b9ff770a4839a973f585ad",
-    "scripts/windows-private-store.cjs": "65dc02ed868815d7ecedf8d2546efdf38948deee89c45dd9ad0d4a2235073ca3",
-    "scripts/atualizar-graphify.cjs": "c0456e988e3e9e3b052ef1861cd95057ffee0f797ffdb4b688514c77ccbbffd1"
+    "scripts/windows-private-store.cjs": "65dc02ed868815d7ecedf8d2546efdf38948deee89c45dd9ad0d4a2235073ca3"
   },
-  "backup": "outputs/graphify-2026-12-05T14-35-40-731Z"
+  "backup": "outputs/graphify-2026-12-10T23-20-05-610Z"
 }

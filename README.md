@@ -35,11 +35,13 @@ Em dois terminais:
 
 ```powershell
 # Terminal 1: API em http://localhost:3000
-npm start --prefix backend
+npm run dev --prefix backend
 
 # Terminal 2: interface; abra a URL exibida pelo Vite
 npm run dev --prefix frontend
 ```
+
+Dentro de `backend/` ou `frontend/`, execute apenas `npm run dev`. Os dois servidores recarregam ao salvar alterações. Use `Ctrl+C` em cada terminal para encerrá-los.
 
 `GET /` da API retorna `{"status":"ok"}`. Isso confirma disponibilidade HTTP, não autenticação ou integridade do banco. Se a porta do Vite mudar, mantenha a origem autorizada do backend consistente.
 

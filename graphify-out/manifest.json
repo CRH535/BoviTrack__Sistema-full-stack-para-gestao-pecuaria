@@ -162,9 +162,9 @@
     "semantic_hash": ""
   },
   "backend/package.json": {
-    "mtime": 1796403922.7490015,
-    "seen": 1796404236.4087682,
-    "ast_hash": "f58f5735d53a21ffbb3c429ba29f5efa",
+    "mtime": 1796944785.6309528,
+    "seen": 1796944830.6964786,
+    "ast_hash": "38942af84e50f71ed7a62cf8177de553",
     "semantic_hash": ""
   },
   "backend/routes/animaisRoutes.js": {
@@ -942,9 +942,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796408558.4373825,
-    "seen": 1796408628.1379604,
-    "ast_hash": "043477ed8d7c1e7c96f244840cfc182c",
+    "mtime": 1796944785.6329482,
+    "seen": 1796944830.6969998,
+    "ast_hash": "843eb2837cbfc58e78ac1beefc8ab9b5",
     "semantic_hash": ""
   },
   "frontend/src/components/AppSidebar.jsx": {
