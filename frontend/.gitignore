@@ -2,6 +2,13 @@
 node_modules/
 dist/
 dist-ssr/
+/.vite/
+/.vite-temp/
+/.eslintcache
+/coverage/
+/test-results/
+/playwright-report/
+/blob-report/
 .vercel/
 .env
 .env.*
@@ -18,7 +25,8 @@ lerna-debug.log*
 *.local
 
 # Recomendações de extensões podem ser compartilhadas
-.vscode/*
+!/.vscode/
+/.vscode/*
 !.vscode/extensions.json
 .idea/
 *.suo

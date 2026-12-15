@@ -1,6 +1,5 @@
 const bcrypt = require("bcryptjs");
 const { obterPoolAutenticacao } = require("../database/poolAutenticacao");
-const { excluirUsuarioComDados } = require("./impactoExclusao");
 const { validarCamposPermitidos } = require("../utils/validacoes");
 
 function criarErroValidacao(mensagem, status = 400) {
@@ -79,4 +78,4 @@ async function alterarAtivoUsuario(usuarioId, ativo, cliente) {
   return resultado.rows[0];
 }
 
-module.exports = { alterarAtivoUsuario, criarUsuarioComum, excluirUsuarioComDados, validarSenha };
+module.exports = { alterarAtivoUsuario, criarUsuarioComum, validarSenha };

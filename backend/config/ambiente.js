@@ -3,16 +3,6 @@ const { obterConfiguracaoEmail, verificacaoEmailObrigatoria } = require('./email
 
 dotenv.config();
 
-const DURACOES = { s: 1, m: 60, h: 3600, d: 86400 };
-
-function duracaoEmSegundos(valor, nome) {
-  const partes = /^(\d+)\s*([smhd])$/i.exec(String(valor || "").trim());
-  if (!partes) {
-    throw new Error(`${nome} deve usar s, m, h ou d (por exemplo, 15m)`);
-  }
-  return Number(partes[1]) * DURACOES[partes[2].toLowerCase()];
-}
-
 function validarAmbiente(ambiente = process.env) {
   const usaSupabase = Boolean(ambiente.SUPABASE_URL || ambiente.SUPABASE_PUBLISHABLE_KEY);
   const emailObrigatorio = !usaSupabase && verificacaoEmailObrigatoria(ambiente);
@@ -96,4 +86,4 @@ function validarAmbiente(ambiente = process.env) {
 
 const configuracao = validarAmbiente();
 
-module.exports = { ...configuracao, duracaoEmSegundos, validarAmbiente };
+module.exports = { ...configuracao, validarAmbiente };

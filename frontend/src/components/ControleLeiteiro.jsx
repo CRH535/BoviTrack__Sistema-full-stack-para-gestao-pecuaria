@@ -2,7 +2,7 @@ import Button from "./ui/Button";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import GraficoProducaoLeite from "./GraficoProducaoLeite";
-import IconeImagem from "./IconeImagem";
+import Icone from "./Icone";
 import IlustracaoModulo from "./IlustracaoModulo";
 import api from "../services/api";
 import useFocoFormulario from "../hooks/useFocoFormulario";
@@ -347,7 +347,7 @@ function ControleLeiteiro({ animal }) {
             type="button"
             onClick={abrirNovoRegistro}
           >
-            <IconeImagem nome="producao" className="button-icon-image" />
+            <Icone nome="producao" className="button-icon-image" />
             Registrar produção
           </Button>
         </div>

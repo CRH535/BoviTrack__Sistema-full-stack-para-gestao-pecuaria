@@ -8,7 +8,7 @@
 
 ## Memória do projeto no Obsidian
 
-- O vault local fica em `C:\Users\pfalg\Documents\BoviTrack - Mapeamento`, fora do repositório. Antes de alterar o projeto, consulte `Inicio.md`, `Atualizacoes.md` e as notas relevantes em `Minhas notas/Decisoes.md` e `Minhas notas/Tarefas.md`.
+- O vault local fica em `%USERPROFILE%\Documents\BoviTrack - Mapeamento`, fora do repositório. Antes de alterar o projeto, consulte `Inicio.md`, `Atualizacoes.md` e as notas relevantes em `Minhas notas/Decisoes.md` e `Minhas notas/Tarefas.md`.
 - Use a fotografia mais recente em `Gerado/` para localizar os guias, módulos e arquivos relacionados à tarefa. Consulte apenas o recorte necessário; use o Graphify conforme as regras abaixo para investigar relações técnicas.
 - Confira a data, a branch e o commit das notas antes de usar suas informações. Compare com o checkout atual; registre divergências e confirme o comportamento no código. O mapa e os relatos de testes não certificam o estado atual de produção.
 - Se o vault não estiver disponível nesta máquina, informe essa limitação e prossiga com o código e a documentação versionada disponíveis.
@@ -35,7 +35,7 @@
 
 ## graphify
 
-This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+O mapa em `graphify-out/` é gerado localmente e fica fora do Git. Em um checkout novo, gere o índice com a skill Graphify antes de consultar o grafo. Consulte relatórios e memórias apenas quando existirem no ambiente local.
 
 When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
 

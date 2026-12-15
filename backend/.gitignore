@@ -7,4 +7,7 @@ node_modules/
 
 # Dados de migração e certificados locais
 /backups/
+/exports/
+/logs/
+*.log
 /certificates/

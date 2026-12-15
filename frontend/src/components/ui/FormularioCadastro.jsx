@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import IconeImagem from "../IconeImagem";
+import Icone from "../Icone";
 import { direcionarFormulario } from "../../hooks/useFocoFormulario";
 export default function FormularioCadastro({ titulo, editando, children }) {
   const ref = useRef(null);
@@ -20,11 +20,11 @@ export default function FormularioCadastro({ titulo, editando, children }) {
     }}>
       <summary>
         <span>
-          <IconeImagem nome="mais" />
+          <Icone nome="mais" />
           {editando ? "Editar registro" : titulo}
         </span>
         <span className="ui-registration-hint">
-          Preencher dados <IconeImagem nome="seta" />
+          Preencher dados <Icone nome="seta" />
         </span>
       </summary>
       {children}
