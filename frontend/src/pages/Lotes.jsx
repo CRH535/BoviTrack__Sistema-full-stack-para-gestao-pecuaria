@@ -5,7 +5,7 @@ import ColecaoRegistros from "../components/ui/ColecaoRegistros";
 import FormularioCadastro from "../components/ui/FormularioCadastro";
 import { useCallback, useEffect, useRef, useState } from "react";
 import api from "../services/api";
-import IconeImagem from "../components/IconeImagem";
+import Icone from "../components/Icone";
 import IlustracaoModulo from "../components/IlustracaoModulo";
 import VoltarInicio from "../components/VoltarInicio";
 
@@ -448,7 +448,7 @@ function Lotes() {
                   type="button"
                   onClick={() => gerenciarAnimais(lote)}
                 >
-                  <IconeImagem
+                  <Icone
                     nome="animais-lotes"
                     className="button-icon-image"
                   />

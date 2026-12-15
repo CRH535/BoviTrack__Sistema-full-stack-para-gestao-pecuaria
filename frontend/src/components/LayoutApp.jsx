@@ -4,7 +4,7 @@ import { useAuth } from "../auth/useAuth";
 import AppSidebar from "./AppSidebar";
 import AppErrorBoundary from "./AppErrorBoundary";
 import { Carregamento } from "./ui/Estado";
-import IconeImagem from "./IconeImagem";
+import Icone from "./Icone";
 
 function ConteudoRota() {
   const entrada = useOutletContext();
@@ -63,10 +63,10 @@ export default function LayoutApp() {
             aria-controls="menu-mobile"
             onClick={() => setMenu(true)}
           >
-            <IconeImagem nome="menu" />
+            <Icone nome="menu" />
           </button>
           <form className="topbar-search" role="search" onSubmit={pesquisar}>
-            <IconeImagem nome="busca" />
+            <Icone nome="busca" />
             <input
               type="search"
               aria-label="Buscar animal por nome ou brinco"
@@ -75,7 +75,7 @@ export default function LayoutApp() {
               onChange={(e) => setBusca(e.target.value)}
             />
             <button type="submit" aria-label="Pesquisar animais">
-              <IconeImagem nome="seta" />
+              <Icone nome="seta" />
             </button>
           </form>
           <time

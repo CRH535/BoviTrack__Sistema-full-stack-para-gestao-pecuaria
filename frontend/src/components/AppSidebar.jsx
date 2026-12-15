@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Link, NavLink } from "react-router-dom";
-import IconeImagem from "./IconeImagem";
+import Icone from "./Icone";
 import IlustracaoModulo from "./IlustracaoModulo";
 import Marca from "./Marca";
 
@@ -62,7 +62,7 @@ function Conteudo({ usuario, sair, fechar }) {
           }}
           aria-label="Sair"
         >
-          <IconeImagem nome="sair" className="nav-icon-image" />
+          <Icone nome="sair" className="nav-icon-image" />
           <span>Sair</span>
         </button>
       </div>
@@ -123,7 +123,7 @@ export default function AppSidebar({ usuario, sair, aberto, onFechar }) {
             onClick={onFechar}
             aria-label="Fechar menu"
           >
-            <IconeImagem nome="fechar" />
+            <Icone nome="fechar" />
           </button>
         </div>
         <Conteudo usuario={usuario} sair={sair} fechar={onFechar} />

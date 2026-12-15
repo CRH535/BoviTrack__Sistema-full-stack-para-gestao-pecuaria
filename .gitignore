@@ -65,13 +65,12 @@ blob-report/
 # Arquivos locais de ferramentas e worktrees
 /.codex/ui-*.cjs
 /.codex/*.graphify-bak
-/graphify-out/cache/
-/graphify-out/????-??-??/
-/graphify-out/.graphify_python
-/graphify-out/.graphify_root
-/graphify-out/.graphify_analysis.json
 /.worktrees/
 
 # Originais de referência; os assets usados pela aplicação continuam versionados
 /design/fontes-originais/
 /documentos-originais/
+
+# Mapa local e exportação privada do Obsidian
+/graphify-out/
+/docs/BoviTrack-Obsidian.zip

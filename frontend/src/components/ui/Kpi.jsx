@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import IconeImagem from "../IconeImagem";
+import Icone from "../Icone";
 import IlustracaoModulo from "../IlustracaoModulo";
 export default function Kpi({
   rotulo,
@@ -18,7 +18,7 @@ export default function Kpi({
     >
       {icone && (
         <span className="ui-kpi-icon">
-          {ilustrado ? <IlustracaoModulo nome={icone} /> : <IconeImagem nome={icone} />}
+          {ilustrado ? <IlustracaoModulo nome={icone} /> : <Icone nome={icone} />}
         </span>
       )}
       <div>

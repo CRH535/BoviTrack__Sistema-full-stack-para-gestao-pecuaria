@@ -5,7 +5,7 @@ import { formatarDataSemFuso } from "../../utils/datas";
 import Card from "../ui/Card";
 import Button from "../ui/Button";
 import Kpi from "../ui/Kpi";
-import IconeImagem from "../IconeImagem";
+import Icone from "../Icone";
 import IlustracaoModulo from "../IlustracaoModulo";
 import ClimaDashboard from "../ClimaDashboard";
 import Distribuicao from "../ui/Distribuicao";
@@ -89,7 +89,7 @@ export default function DashboardConteudo({ resumo, proximasVacinacoes }) {
           </p>
         </div>
         <span className="panel-chip">
-          <IconeImagem nome="calendario" className="badge-icon-image" />
+          <Icone nome="calendario" className="badge-icon-image" />
           Visão atual
         </span>
       </header>
@@ -165,7 +165,7 @@ export default function DashboardConteudo({ resumo, proximasVacinacoes }) {
                   </strong>
                   <small>{contexto}</small>
                 </span>
-                <IconeImagem nome="seta" />
+                <Icone nome="seta" />
               </Link>
             ))}
           </div>
@@ -261,7 +261,7 @@ export default function DashboardConteudo({ resumo, proximasVacinacoes }) {
                     <strong>{item.vacina}</strong>
                     <small>{item.animal}</small>
                   </span>
-                  <IconeImagem nome="seta" />
+                  <Icone nome="seta" />
                 </Link>
               ))}
             </div>
@@ -310,7 +310,7 @@ export default function DashboardConteudo({ resumo, proximasVacinacoes }) {
                   <strong>{titulo}</strong>
                   <small>{descricao}</small>
                 </span>
-                <IconeImagem nome="seta" />
+                <Icone nome="seta" />
               </Link>
             ))}
           </div>
@@ -339,7 +339,7 @@ export default function DashboardConteudo({ resumo, proximasVacinacoes }) {
                         {formatarDataSemFuso(item.data_pesagem)}
                       </small>
                     </span>
-                    <IconeImagem nome="seta" />
+                    <Icone nome="seta" />
                   </Link>
                 ))}
               </div>
