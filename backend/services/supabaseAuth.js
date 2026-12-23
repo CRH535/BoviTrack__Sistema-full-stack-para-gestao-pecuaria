@@ -59,10 +59,12 @@ async function executarAdmin(metodo, ...argumentos) {
 }
 
 function serializarConta(conta) {
-  const nome = typeof conta.user_metadata?.nome === "string" ? conta.user_metadata.nome.trim() : "";
+  const dados = conta.user_metadata;
+  const nome = [dados?.nome, dados?.full_name, dados?.name]
+    .find((valor) => typeof valor === "string" && valor.trim());
   return {
     id: conta.id,
-    nome: nome.slice(0, 120) || conta.email || "Conta BoviTrack",
+    nome: nome?.trim().slice(0, 120) || conta.email || "Conta BoviTrack",
     email: conta.email ?? null,
     perfil: conta.app_metadata?.bovitrack_perfil === "admin" ? "admin" : "usuario",
     ativo: !(Date.parse(conta.banned_until) > Date.now()),

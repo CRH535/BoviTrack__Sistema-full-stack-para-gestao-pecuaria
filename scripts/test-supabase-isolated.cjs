@@ -1,6 +1,6 @@
 // Exercita o Express e o navegador com PostgreSQL descartável e Auth simulado.
 const assert = require("node:assert/strict");
-const { randomBytes, randomUUID } = require("node:crypto");
+const { createHash, randomBytes, randomUUID } = require("node:crypto");
 const { readFileSync, mkdirSync } = require("node:fs");
 const { createServer } = require("node:http");
 const { once } = require("node:events");
@@ -12,7 +12,6 @@ const { chromium, expect } = require("../frontend/node_modules/@playwright/test"
 const root = path.resolve(__dirname, "..");
 const backend = path.join(root, "backend");
 const frontend = path.join(root, "frontend");
-mkdirSync(path.join(root, "outputs"), { recursive: true });
 const adminUrl = new URL(process.env.BOVITRACK_TEST_POSTGRES_URL || "postgresql://postgres@127.0.0.1:55432/postgres");
 assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(adminUrl.hostname) &&
   adminUrl.username === "postgres" && adminUrl.pathname === "/postgres" &&
@@ -20,6 +19,8 @@ assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(adminUrl.hostname) &&
 "Informe o PostgreSQL de testes em loopback, com usuário postgres");
 
 const sufixo = randomBytes(8).toString("hex");
+const capturas = path.join(root, "outputs", "auth-local-" + sufixo);
+mkdirSync(capturas, { recursive: true });
 const banco = `bovitrack_supabase_test_${sufixo}`;
 const login = `bovitrack_supabase_fixture_${sufixo}`;
 const senha = randomBytes(32).toString("hex");
@@ -64,7 +65,7 @@ async function criarConta(fixture, nome, admin = false) {
   const usuario = {
     id: randomUUID(), email: `${nome.toLowerCase()}@example.test`, created_at: new Date().toISOString(),
     user_metadata: { nome, ...(!admin && { bovitrack_perfil: "admin" }) },
-    app_metadata: admin ? { bovitrack_perfil: "admin" } : {},
+    app_metadata: { provider: "google", ...(admin && { bovitrack_perfil: "admin" }) },
   };
   const sessao = randomUUID();
   const agora = Math.floor(Date.now() / 1000);
@@ -95,6 +96,16 @@ function simularAuth(contas, fixture, estado) {
     res.setHeader("Content-Type", "application/json");
     const responder = (status, dados) => { res.writeHead(status); res.end(JSON.stringify(dados)); };
     if (req.method === "OPTIONS") return responder(204);
+    if (req.url.startsWith("/auth/v1/authorize?")) {
+      const params = new URL(req.url, process.env.FRONTEND_URL).searchParams;
+      const callback = process.env.FRONTEND_URL + "/auth/callback";
+      if (params.get("provider") !== "google" || params.get("redirect_to") !== callback ||
+          params.get("code_challenge_method") !== "s256") return responder(400, {});
+      estado.desafio = params.get("code_challenge");
+      estado.codigo = randomUUID();
+      res.writeHead(302, { Location: callback + "?code=" + estado.codigo });
+      return res.end();
+    }
     if (req.url.startsWith("/auth/v1/admin/")) {
       if (req.headers.apikey !== chaveAdmin || estado.indisponivel) return responder(estado.status || 503, { message: "Fixture unavailable" });
       if (estado.malformado) return responder(200, { user: {} });
@@ -117,6 +128,21 @@ function simularAuth(contas, fixture, estado) {
       return responder(200, { user: alvo.usuario });
     }
     if (req.headers.apikey !== chave) return responder(401, { code: "bad_jwt" });
+    if (req.url === "/auth/v1/settings") return responder(200, { external: { google: true } });
+    if (req.url === "/auth/v1/token?grant_type=pkce") {
+      const partes = [];
+      for await (const parte of req) partes.push(parte);
+      const { auth_code, code_verifier } = JSON.parse(Buffer.concat(partes));
+      if (!estado.codigo || auth_code !== estado.codigo ||
+          createHash("sha256").update(code_verifier || "").digest("base64url") !== estado.desafio) return responder(400, {});
+      estado.codigo = null;
+      const operador = contas.find(({ usuario }) => usuario.app_metadata.bovitrack_perfil === "admin");
+      renovarLogin(operador, 0, "oauth");
+      return responder(200, {
+        access_token: operador.token, refresh_token: "fixture-refresh", token_type: "bearer",
+        expires_in: 3600, user: operador.usuario,
+      });
+    }
     const conta = contas.find(({ tokens }) => tokens.has(req.headers.authorization?.replace(/^Bearer /, "")));
     if (req.url === "/auth/v1/user") return conta
       ? responder(200, conta.usuario)
@@ -179,16 +205,15 @@ async function testarAdministracaoNoNavegador(vite, api, operador, alvo) {
       page.on("pageerror", (erro) => erros.push(erro.message));
       await page.addInitScript((id) => localStorage.setItem("bovitrack_preferences", JSON.stringify({ tutorialByUser: { [id]: { status: "skipped", step: 0 } } })), operador.usuario.id);
       await page.goto(`${origem(vite.httpServer)}/usuarios`);
-      await page.getByLabel("Email", { exact: true }).fill(operador.usuario.email);
-      await page.getByLabel("Senha", { exact: true }).fill(senhaConta);
-      await page.getByRole("button", { name: "Entrar", exact: true }).click();
+      await page.getByRole("button", { name: "Continuar com Google" }).click();
       const linha = page.getByRole("row").filter({ hasText: alvo.usuario.email });
       await expect(linha).toBeVisible();
       let previaFalha = true, antiga = true, envioFalha = true, sessaoAntigaNoEnvio = true, exclusoes = 0;
       await page.route(`${origem(api)}/usuarios/${alvo.usuario.id}/exclusao-preview`, async (route) => {
         if (antiga) {
           antiga = false;
-          return route.fulfill({ status: 403, json: { codigo: "REAUTENTICACAO_NECESSARIA", mensagem: "Entre novamente" } });
+          // O primeiro desafio de senha deve vir do middleware real da API.
+          return route.continue();
         }
         if (previaFalha) {
           previaFalha = false;
@@ -213,7 +238,7 @@ async function testarAdministracaoNoNavegador(vite, api, operador, alvo) {
       });
       await linha.getByRole("button", { name: "Excluir usuário", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Confirme seu login" })).toBeVisible();
-      await page.screenshot({ path: path.join(root, `outputs/admin-login-${viewport.width}.png`), fullPage: true });
+      await page.screenshot({ path: path.join(capturas, `admin-login-${viewport.width}.png`), fullPage: true });
       await page.getByLabel("Senha da conta administrativa").fill("senha-incorreta");
       await page.getByRole("button", { name: "Entrar novamente", exact: true }).click();
       await expect(page.getByRole("alert")).toContainText("Confira sua senha");
@@ -231,7 +256,7 @@ async function testarAdministracaoNoNavegador(vite, api, operador, alvo) {
       await dialogo.getByRole("textbox").fill("excluir");
       await expect(confirmar).toBeDisabled();
       await dialogo.getByRole("textbox").fill("EXCLUIR");
-      await page.screenshot({ path: path.join(root, `outputs/admin-confirmacao-${viewport.width}.png`), fullPage: true });
+      await page.screenshot({ path: path.join(capturas, `admin-confirmacao-${viewport.width}.png`), fullPage: true });
       // Dois envios no mesmo instante devem produzir apenas um DELETE.
       await dialogo.locator("form").evaluate((form) => { form.requestSubmit(); form.requestSubmit(); });
       await expect(page.getByRole("heading", { name: "Confirme seu login" })).toBeVisible();
@@ -252,7 +277,7 @@ async function testarAdministracaoNoNavegador(vite, api, operador, alvo) {
       await expect(dialogo).toHaveCount(0);
       assert.equal(exclusoes, 3);
       assert.deepEqual(erros, []);
-      await page.screenshot({ path: path.join(root, `outputs/admin-${viewport.width}.png`), fullPage: true });
+      await page.screenshot({ path: path.join(capturas, `admin-${viewport.width}.png`), fullPage: true });
       await page.close();
       console.log(`OK Playwright administração ${viewport.width}x${viewport.height}: senha, retomada explícita, prévia, confirmação e recuperação`);
     }
@@ -279,6 +304,7 @@ async function main() {
     const bia = await criarConta(fixture, "Bia");
     const operador = await criarConta(fixture, "Operador", true);
     const contas = [ana, bia, operador];
+    for (const conta of [ana, bia]) renovarLogin(conta, 0, "oauth");
     const estadoAuth = { indisponivel: false };
     auth = await criarServidor(simularAuth(contas, fixture, estadoAuth));
     api = await criarServidor();
@@ -287,6 +313,7 @@ async function main() {
       SUPABASE_SECRET_KEY: "", DATABASE_URL: runtimeUrl.href,
       DB_SSL: "disable", DB_SSL_CA_BASE64: "", DB_SSL_CA_PATH: "", EMAIL_VERIFICATION_REQUIRED: "false",
       VITE_SUPABASE_URL: origem(auth), VITE_SUPABASE_PUBLISHABLE_KEY: chave, VITE_API_URL: origem(api),
+      VITE_GOOGLE_AUTH_ENABLED: "true",
     });
     const { createServer: criarVite } = await import(pathToFileURL(path.join(frontend, "node_modules/vite/dist/node/index.js")));
     vite = await criarVite({ root: frontend, server: { host: "127.0.0.1", port: 0 } });
@@ -305,7 +332,16 @@ async function main() {
     };
     const fazenda = (nome) => ({ nome, cidade: "Campinas", estado: "SP", area: 25 });
     const { propriedade } = await chamar(ana, "/propriedades", 201, "POST", fazenda("Produtor A"));
-    await chamar(bia, "/propriedades", 201, "POST", fazenda("Produtor B"));
+    const { propriedade: outra } = await chamar(bia, "/propriedades", 201, "POST", fazenda("Produtor B"));
+    for (const [conta, sua, alheia] of [[ana, propriedade, outra], [bia, outra, propriedade]]) {
+      const lista = await chamar(conta, "/propriedades");
+      assert.deepEqual(lista.map((item) => item.id), [sua.id]);
+      assert.equal(lista[0].usuario_id, conta.usuario.id);
+      await chamar(conta, `/propriedades/${alheia.id}`, 404);
+      await chamar(conta, `/propriedades/${alheia.id}`, 404, "PUT", fazenda("Alteração indevida"));
+      await chamar(conta, "/usuarios", 403);
+    }
+    console.log("OK OAuth simulado: isolamento de leitura e escrita nos dois sentidos, sem elevação por user_metadata");
     // Dados completos das duas propriedades permitem provar a cascata e a
     // preservação do outro produtor, além da mera existência das contas.
     for (const conta of [ana, bia]) {
@@ -329,9 +365,6 @@ async function main() {
     const estadoInicial = await snapshot();
     assert.equal((await chamar(ana, "/dashboard")).resumo.propriedades, 1);
     assert.equal((await chamar(operador, "/dashboard")).resumo.propriedades, 2);
-    await chamar(bia, `/propriedades/${propriedade.id}`, 404);
-    await chamar(bia, `/propriedades/${propriedade.id}`, 404, "PUT", fazenda("Alteração indevida"));
-    await chamar(ana, "/usuarios", 403);
     assert.equal((await chamar(operador, "/usuarios")).length, 3);
     const dadosConta = { nome: "Produtor criado", email: "novo@example.test", senha: senhaConta };
     const ausente = await chamar(operador, "/usuarios", 503, "POST", dadosConta);
@@ -380,7 +413,7 @@ async function main() {
     for (const corpo of [undefined, {}, { confirmacao: "excluir" }, { confirmacao: "ERRADO" }]) {
       assert.equal((await chamar(operador, `/usuarios/${nova.id}`, 400, "DELETE", corpo)).codigo, "CONFIRMACAO_INVALIDA");
     }
-    for (const metodo of ["password", "token_refresh"]) {
+    for (const metodo of ["password", "token_refresh", "oauth"]) {
       renovarLogin(operador, metodo === "password" ? 901 : 0, metodo);
       for (const [rota, verbo, corpo] of [[`/usuarios/${nova.id}/exclusao-preview`, "GET"], [`/usuarios/${nova.id}`, "DELETE", { confirmacao: "EXCLUIR" }], [`/usuarios/${nova.id}/ativo`, "PUT", { ativo: false }]]) {
         assert.equal((await chamar(operador, rota, 403, verbo, corpo)).codigo, "REAUTENTICACAO_NECESSARIA");

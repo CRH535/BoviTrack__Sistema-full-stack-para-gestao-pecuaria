@@ -40,6 +40,7 @@ jobs:
       - run: npm ci --prefix backend
       - run: npm ci --prefix frontend
       - run: npm run lint --prefix frontend
+      - run: npm test --prefix frontend
       - run: npm run build --prefix frontend
       - run: node scripts/test-isolated.cjs offline
       - run: npm run test:auth:supabase --prefix backend
@@ -48,4 +49,5 @@ jobs:
       - run: npm audit --audit-level=high --prefix frontend
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
+      - run: npm run test:transicoes --prefix frontend
       - run: node scripts/test-supabase-isolated.cjs

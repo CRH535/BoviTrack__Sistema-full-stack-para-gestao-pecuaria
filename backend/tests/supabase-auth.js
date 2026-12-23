@@ -10,6 +10,24 @@ async function iniciar(t, servidor) {
   return `http://127.0.0.1:${servidor.address().port}`;
 }
 
+test("nome Google não altera UUID ou perfil administrativo", () => {
+  const { serializarConta } = require("../services/supabaseAuth");
+  const conta = { id: "45d8d711-a384-4873-bfe3-227528fcb9a2", email: "ana@example.test",
+    user_metadata: { nome: " Editado ", full_name: " Ana Teste ", name: " Ana ", bovitrack_perfil: "admin" },
+    app_metadata: { provider: "google" } };
+  assert.equal(serializarConta(conta).perfil, "usuario");
+  assert.equal(serializarConta(conta).id, conta.id);
+  assert.equal(serializarConta(conta).nome, "Editado");
+  conta.user_metadata.nome = " ";
+  assert.equal(serializarConta(conta).nome, "Ana Teste");
+  conta.user_metadata.full_name = true;
+  assert.equal(serializarConta(conta).nome, "Ana");
+  conta.user_metadata.name = "a".repeat(150);
+  assert.equal(serializarConta(conta).nome.length, 120);
+  conta.user_metadata.name = null;
+  assert.equal(serializarConta(conta).nome, conta.email);
+});
+
 test("Express autentica a identidade no Supabase sem tocar no banco", async (t) => {
   const contas = new Map([
     ["sessao-ana", { id: "45d8d711-a384-4873-bfe3-227528fcb9a2", email: "ana@example.test" }],
@@ -94,6 +112,9 @@ test("Express autentica a identidade no Supabase sem tocar no banco", async (t) 
     [[{ method: "password", timestamp: agora - 901 }], 403],
     [[{ method: "password", timestamp: agora + 1 }], 403],
     [[{ method: "token_refresh", timestamp: agora }], 403],
+    [[{ method: "oauth", timestamp: agora }], 403],
+    [[{ method: "oauth", timestamp: agora }, { method: "password", timestamp: agora - 901 }], 403],
+    [[{ method: "oauth", timestamp: agora }, { method: "password", timestamp: agora }], 200],
     [[{ method: "password", timestamp: agora - 901 }, { method: "token_refresh", timestamp: agora }], 403],
     [[], 403],
   ]) {

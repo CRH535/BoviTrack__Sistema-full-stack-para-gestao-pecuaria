@@ -1,6 +1,7 @@
 import Button from "../components/ui/Button";
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import GoogleAuthButton from "../components/GoogleAuthButton";
 import { useAuth } from "../auth/useAuth";
 import PasswordInput from "../components/PasswordInput";
 import Marca from "../components/Marca";
@@ -14,6 +15,8 @@ function Cadastro() {
   const [enviando, setEnviando] = useState(false);
   const { autenticado, carregando, cadastrar } = useAuth();
   const navigate = useNavigate();
+  const origem = useLocation().state?.from;
+  const [googleOcupado, setGoogleOcupado] = useState(false);
 
   if (!carregando && autenticado) {
     return <Navigate to="/" replace />;
@@ -21,7 +24,7 @@ function Cadastro() {
 
   async function criarConta(evento) {
     evento.preventDefault();
-    if (enviando || carregando) return;
+    if (enviando || carregando || googleOcupado) return;
     setMensagem("");
 
     const nomeLimpo = nome.trim();
@@ -143,7 +146,7 @@ function Cadastro() {
               required
             />
 
-            <Button startIcon="mais" loading={enviando || carregando} type="submit" disabled={enviando || carregando}>
+            <Button startIcon="mais" loading={enviando || carregando} type="submit" disabled={enviando || carregando || googleOcupado}>
               {carregando
                 ? "Verificando sessão..."
                 : enviando
@@ -152,8 +155,15 @@ function Cadastro() {
             </Button>
           </form>
 
+          <GoogleAuthButton
+            destino={origem}
+            disabled={carregando || enviando}
+            ocupado={googleOcupado}
+            setOcupado={setGoogleOcupado}
+            mensagem={setMensagem}
+          />
           <p className="auth-switch">
-            Já possui uma conta? <Link to="/login">Entrar</Link>
+            Já possui uma conta? <Link to="/login" state={{ from: origem }}>Entrar</Link>
           </p>
         </div>
       </section>

@@ -4,6 +4,8 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
 import PasswordInput from "../components/PasswordInput";
 import Marca from "../components/Marca";
+import GoogleAuthButton from "../components/GoogleAuthButton";
+import { destinoInterno } from "../auth/google-oauth";
 
 function Login() {
   const location = useLocation();
@@ -16,9 +18,8 @@ function Login() {
   const [enviando, setEnviando] = useState(false);
   const { autenticado, carregando, login } = useAuth();
   const origem = location.state?.from;
-  const destinoLogin = origem?.pathname?.startsWith("/") && !origem.pathname.startsWith("//")
-    ? { pathname: origem.pathname, search: origem.search, hash: origem.hash }
-    : "/";
+  const destinoLogin = destinoInterno(origem);
+  const [googleOcupado, setGoogleOcupado] = useState(false);
 
   if (!carregando && autenticado && !enviando) {
     return <Navigate to={destinoLogin} replace />;
@@ -26,7 +27,7 @@ function Login() {
 
   async function entrar(evento) {
     evento.preventDefault();
-    if (carregando || enviando) return;
+    if (carregando || enviando || googleOcupado) return;
     setMensagem("");
     setMensagemSucesso(false);
     setEnviando(true);
@@ -95,7 +96,7 @@ function Login() {
 
             <Button startIcon="entrar" loading={carregando || enviando}
               type="submit"
-              disabled={carregando || enviando}
+              disabled={carregando || enviando || googleOcupado}
             >
               {carregando
                 ? "Verificando sessão..."
@@ -105,8 +106,15 @@ function Login() {
             </Button>
           </form>
 
+          <GoogleAuthButton
+            destino={destinoLogin}
+            disabled={carregando || enviando}
+            ocupado={googleOcupado}
+            setOcupado={setGoogleOcupado}
+            mensagem={(texto) => { setMensagemSucesso(false); setMensagem(texto); }}
+          />
           <p className="auth-switch">
-            Ainda não tem uma conta? <Link to="/cadastro">Criar conta</Link>
+            Ainda não tem uma conta? <Link to="/cadastro" state={{ from: origem }}>Criar conta</Link>
           </p>
         </div>
       </section>

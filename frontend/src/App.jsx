@@ -6,6 +6,8 @@ import AdminRoute from "./auth/AdminRoute";
 import AppErrorBoundary from "./components/AppErrorBoundary";
 import CarregamentoPainel from "./components/CarregamentoPainel";
 import { useAuth } from "./auth/useAuth";
+import { rotaCallback } from "./auth/google-oauth";
+const AuthCallback = lazy(() => import("./pages/AuthCallback"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Propriedades = lazy(() => import("./pages/Propriedades"));
 const Animais = lazy(() => import("./pages/Animais"));
@@ -41,6 +43,7 @@ function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/cadastro" element={<Cadastro />} />
+          <Route path={rotaCallback} element={<AuthCallback />} />
           <Route path="/verificar-email" element={<Navigate to="/login" replace />} />
 
           <Route element={<ProtectedRoute />}>

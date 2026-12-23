@@ -325,7 +325,26 @@ test("cadastrar e editar direcionam aos campos dos cadastros principais", async 
     const editar = page.getByRole("button", { name: "Editar", exact: true }).last();
     await editar.click();
     await conferirCampoDoFormulario(page, form);
-    if (rota === "propriedades") await page.screenshot({ path: testInfo.outputPath("edicao-propriedade.png") });
+    // Ver o campo inteiro não significa que a rolagem suave terminou.
+    // Voltar à lista durante a animação pode interromper a segunda rolagem.
+    await expect.poll(() => cadastro.evaluate(async (el) => {
+      const topo = el.getBoundingClientRect().top;
+      for (let i = 0; i < 4; i++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        if (el.getBoundingClientRect().top !== topo) return false;
+      }
+      return true;
+    })).toBe(true);
+    if (rota === "propriedades") {
+      await page.screenshot({ path: testInfo.outputPath("edicao-propriedade.png") });
+    }
+    await editar.scrollIntoViewIfNeeded();
+    await expect(editar).toBeInViewport({ ratio: 1 });
+    if (rota === "propriedades") {
+      const nome = form.getByLabel("Nome", { exact: true });
+      await expect(nome).toHaveValue("Fazenda 8");
+      await expect(nome).not.toBeInViewport();
+    }
     // Repetir no mesmo registro também deve levar de volta aos campos.
     await editar.click();
     await conferirCampoDoFormulario(page, form);
