@@ -1,13 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { definirSessaoAcesso } from "../services/api";
-import { chaveSessaoSupabase, supabase } from "./supabase";
+import { chaveSessaoSupabase, supabase, verificarGoogle } from "./supabase";
+import { googleHabilitado, iniciarGoogle } from "./google-oauth";
 import AuthContext from "./auth-context";
+import { completarNome, nomeConta, nomeGooglePendente } from "./nome-conta";
 
 export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(null);
   const [carregando, setCarregando] = useState(Boolean(supabase));
   const [encerrandoSessao, setEncerrandoSessao] = useState(false);
   const encerrando = useRef(null);
+  const [idSemNome, setIdSemNome] = useState(null);
+
+  useEffect(() => {
+    if (!idSemNome) return;
+    let cancelado = false;
+    // Uma tentativa por conta na sessão, fora do evento síncrono do SDK.
+    const tarefa = setTimeout(() => completarNome(supabase.auth, idSemNome, () => cancelado), 0);
+    return () => {
+      cancelado = true;
+      clearTimeout(tarefa);
+    };
+  }, [idSemNome]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -19,10 +33,11 @@ export function AuthProvider({ children }) {
       }
       definirSessaoAcesso(sessao);
       const conta = sessao?.user;
+      setIdSemNome(nomeGooglePendente(conta) ? conta.id : null);
       setUsuario(conta ? {
         id: conta.id,
         email: conta.email,
-        nome: (typeof conta.user_metadata?.nome === "string" && conta.user_metadata.nome.trim().slice(0, 120)) || conta.email || "Conta BoviTrack",
+        nome: nomeConta(conta),
         perfil: conta.app_metadata?.bovitrack_perfil === "admin" ? "admin" : "usuario",
         created_at: conta.created_at,
       } : null);
@@ -55,12 +70,17 @@ export function AuthProvider({ children }) {
     if (error) throw new Error("Não foi possível entrar. Tente novamente.");
   }
 
+  async function loginComGoogle(destino, signal = AbortSignal.timeout(10000)) {
+    return iniciarGoogle(googleHabilitado && supabase?.auth, destino, verificarGoogle, signal);
+  }
+
   async function logout() {
     if (encerrando.current) return;
     const operacao = Symbol();
     encerrando.current = supabase ? operacao : null;
     setEncerrandoSessao(Boolean(supabase));
     definirSessaoAcesso(null);
+    setIdSemNome(null);
     setUsuario(null);
     if (!supabase) return;
 
@@ -124,6 +144,7 @@ export function AuthProvider({ children }) {
       carregando,
       encerrandoSessao,
       login,
+      loginComGoogle,
       reautenticar,
       cadastrar,
       logout,

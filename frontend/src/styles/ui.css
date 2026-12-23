@@ -1143,6 +1143,45 @@ h3,
 .login-card form > button {
   min-height: 46px;
 }
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border-strong);
+}
+.login-card .google-auth-button {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  gap: 10px;
+  background: #fff;
+  color: #1f1f1f;
+  border: 1px solid #747775;
+  font: 500 14px/20px Roboto, Arial, sans-serif;
+}
+.login-card .google-auth-button:hover:not(:disabled) {
+  background: #f2f4f6;
+}
+.google-auth-button:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.google-auth-button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+.auth-recovery {
+  display: grid;
+  gap: 16px;
+}
 @media (min-width: 641px) and (max-width: 1300px) {
   .ui-table .secondary-column {
     display: none;

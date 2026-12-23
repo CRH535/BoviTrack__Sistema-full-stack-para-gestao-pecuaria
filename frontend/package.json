@@ -10,7 +10,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test tests/api.test.js tests/financas.test.js tests/icons.test.js",
+    "test": "node --test tests/api.test.js tests/financas.test.js tests/icons.test.js tests/google-oauth.test.js tests/nome-conta.test.js",
     "test:icons": "node --test tests/icons.test.js",
     "test:e2e": "node ../scripts/test-isolated.cjs e2e",
     "test:transicoes": "playwright test -c playwright.transitions.config.js"
