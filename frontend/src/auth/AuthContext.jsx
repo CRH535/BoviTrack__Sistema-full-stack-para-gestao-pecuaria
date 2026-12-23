@@ -100,14 +100,46 @@ export function AuthProvider({ children }) {
 
   async function reautenticar(senha) {
     if (!usuario || !supabase) throw new Error("Entre novamente na sua conta");
+    const auth = supabase.auth;
     const contaId = usuario.id;
-    const { data, error } = await supabase.auth.signInWithPassword({ email: usuario.email, password: senha });
+    const { data: anterior } = await auth.getSession();
+    const tokenAnterior = anterior?.session?.access_token;
+    if (!tokenAnterior) throw new Error("Entre novamente na sua conta");
+    const { data: identidadeAnterior } = await auth.getClaims(tokenAnterior);
+    const claimsAnteriores = identidadeAnterior?.claims;
+    if (claimsAnteriores?.sub !== contaId || !claimsAnteriores.session_id) {
+      throw new Error("Não foi possível verificar sua sessão. Entre novamente na sua conta.");
+    }
+
+    // O AMR identifica OAuth. Entre as identidades desta conta, Google deve ser o único provedor OAuth.
+    const provedores = claimsAnteriores.app_metadata?.providers;
+    const entrouComGoogle = Array.isArray(provedores) && provedores.includes("google") &&
+      provedores.every((provedor) => ["email", "phone", "google"].includes(provedor)) &&
+      claimsAnteriores.amr?.some((metodo) => metodo?.method === "oauth");
+
+    const { data, error } = await auth.signInWithPassword({ email: usuario.email, password: senha });
     if (error) throw new Error("Não foi possível confirmar o login. Confira sua senha e tente novamente.");
     if (data.user.id !== contaId) {
       await logout();
       throw new Error("Entre novamente com a mesma conta administrativa");
     }
-    definirSessaoAcesso(data.session);
+
+    if (!entrouComGoogle) return;
+
+    try {
+      const { data: identidadeNova } = await auth.getClaims(data.session.access_token);
+      const sessaoNova = identidadeNova?.claims?.session_id;
+      if (!sessaoNova || identidadeNova.claims.sub !== contaId) throw new Error();
+      if (sessaoNova === claimsAnteriores.session_id) return;
+
+      // O SDK usa o token anterior no logout local, sem limpar a nova sessão do navegador.
+      const { error: erroAoEncerrar } = await auth.admin.signOut(tokenAnterior, "local");
+      if (erroAoEncerrar && erroAoEncerrar.code !== "session_not_found") throw erroAoEncerrar;
+    } catch {
+      // Não prossiga com a confirmação se o encerramento anterior ficou indefinido.
+      await logout();
+      throw new Error("Não foi possível encerrar a sessão anterior. Entre novamente para continuar.");
+    }
   }
 
   async function cadastrar({ nome, email, senha }) {
