@@ -78,12 +78,22 @@ async function criarConta(fixture, nome, admin = false) {
   return { usuario, token, tokens: new Set([token]) };
 }
 
-function renovarLogin(conta, idade = 0, metodo = "password") {
+function renovarLogin(conta, idade = 0, metodo = "password", sessao) {
   const payload = JSON.parse(Buffer.from(conta.token.split(".")[1], "base64url"));
+  if (sessao) payload.session_id = sessao;
+  payload.app_metadata = { ...conta.usuario.app_metadata, providers: ["email", "google"] };
   payload.amr = [{ method: metodo, timestamp: Math.floor(Date.now() / 1000) - idade }];
   payload.iat = Math.floor(Date.now() / 1000);
   conta.token = `${base64({ alg: "HS256" })}.${base64(payload)}.fixture`;
   conta.tokens.add(conta.token);
+}
+
+const idDaSessao = (token) => JSON.parse(Buffer.from(token.split(".")[1], "base64url")).session_id;
+
+async function iniciarSessao(fixture, conta, metodo) {
+  const sessao = randomUUID();
+  await fixture.query("INSERT INTO auth.sessions(id,user_id) VALUES ($1,$2)", [sessao, conta.usuario.id]);
+  renovarLogin(conta, 0, metodo, sessao);
 }
 
 function simularAuth(contas, fixture, estado) {
@@ -137,24 +147,29 @@ function simularAuth(contas, fixture, estado) {
           createHash("sha256").update(code_verifier || "").digest("base64url") !== estado.desafio) return responder(400, {});
       estado.codigo = null;
       const operador = contas.find(({ usuario }) => usuario.app_metadata.bovitrack_perfil === "admin");
-      renovarLogin(operador, 0, "oauth");
+      await iniciarSessao(fixture, operador, "oauth");
       return responder(200, {
         access_token: operador.token, refresh_token: "fixture-refresh", token_type: "bearer",
         expires_in: 3600, user: operador.usuario,
       });
     }
-    const conta = contas.find(({ tokens }) => tokens.has(req.headers.authorization?.replace(/^Bearer /, "")));
+    const bearer = req.headers.authorization?.replace(/^Bearer /, "");
+    const conta = contas.find(({ tokens }) => tokens.has(bearer));
     if (req.url === "/auth/v1/user") return conta
       ? responder(200, conta.usuario)
       : responder(401, { code: "bad_jwt", message: "Invalid token" });
-    if (req.url === "/auth/v1/logout?scope=local") return responder(204);
+    if (req.method === "POST" && req.url === "/auth/v1/logout?scope=local") {
+      if (!conta) return responder(401, { code: "bad_jwt" });
+      await fixture.query("DELETE FROM auth.sessions WHERE id=$1 AND user_id=$2", [idDaSessao(bearer), conta.usuario.id]);
+      return responder(204);
+    }
     if (req.url === "/auth/v1/token?grant_type=password") {
       const partes = [];
       for await (const parte of req) partes.push(parte);
       const { email, password } = JSON.parse(Buffer.concat(partes));
       const escolhida = contas.find(({ usuario }) => usuario.email === email);
       if (escolhida && password === senhaConta) {
-        renovarLogin(escolhida);
+        await iniciarSessao(fixture, escolhida, "password");
         return responder(200, {
         access_token: escolhida.token, refresh_token: "fixture-refresh", token_type: "bearer",
         expires_in: 3600, user: escolhida.usuario,
@@ -196,8 +211,13 @@ async function testarNoNavegador(vite, api, conta) {
   } finally { await browser.close(); }
 }
 
-async function testarAdministracaoNoNavegador(vite, api, operador, alvo) {
+async function testarAdministracaoNoNavegador(vite, api, fixture, operador, alvo) {
   const browser = await chromium.launch();
+  const outroAcesso = operador.token;
+  const sessaoDeOutroAcesso = idDaSessao(outroAcesso);
+  const sessoesDoOperador = async () => new Set((await fixture.query(
+    "SELECT id FROM auth.sessions WHERE user_id=$1", [operador.usuario.id],
+  )).rows.map(({ id }) => id));
   try {
     for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
       const page = await browser.newPage({ viewport, reducedMotion: "reduce" });
@@ -208,6 +228,8 @@ async function testarAdministracaoNoNavegador(vite, api, operador, alvo) {
       await page.getByRole("button", { name: "Continuar com Google" }).click();
       const linha = page.getByRole("row").filter({ hasText: alvo.usuario.email });
       await expect(linha).toBeVisible();
+      const sessaoGoogle = idDaSessao(operador.token);
+      assert.notEqual(sessaoGoogle, sessaoDeOutroAcesso);
       let previaFalha = true, antiga = true, envioFalha = true, sessaoAntigaNoEnvio = true, exclusoes = 0;
       await page.route(`${origem(api)}/usuarios/${alvo.usuario.id}/exclusao-preview`, async (route) => {
         if (antiga) {
@@ -242,9 +264,15 @@ async function testarAdministracaoNoNavegador(vite, api, operador, alvo) {
       await page.getByLabel("Senha da conta administrativa").fill("senha-incorreta");
       await page.getByRole("button", { name: "Entrar novamente", exact: true }).click();
       await expect(page.getByRole("alert")).toContainText("Confira sua senha");
+      assert.ok((await sessoesDoOperador()).has(sessaoGoogle), "senha incorreta mantém a sessão Google");
       await page.getByLabel("Senha da conta administrativa").fill(senhaConta);
       await page.getByRole("button", { name: "Entrar novamente", exact: true }).click();
       await expect(page.getByRole("button", { name: "Retomar operação" })).toBeVisible();
+      const sessaoPorSenha = idDaSessao(operador.token);
+      assert.notEqual(sessaoPorSenha, sessaoGoogle);
+      const aposSenha = await sessoesDoOperador();
+      assert.ok(!aposSenha.has(sessaoGoogle), "somente a sessão Google substituída deve ser encerrada");
+      assert.ok(aposSenha.has(sessaoPorSenha) && aposSenha.has(sessaoDeOutroAcesso));
       assert.equal(exclusoes, 0);
       await expect(page).toHaveURL(/\/usuarios$/);
       await page.getByRole("button", { name: "Retomar operação" }).click();
@@ -278,10 +306,24 @@ async function testarAdministracaoNoNavegador(vite, api, operador, alvo) {
       assert.equal(exclusoes, 3);
       assert.deepEqual(erros, []);
       await page.screenshot({ path: path.join(capturas, `admin-${viewport.width}.png`), fullPage: true });
+      const sessaoAtual = idDaSessao(operador.token);
+      if (viewport.width < 768) await page.getByRole("button", { name: "Abrir menu" }).click();
+      const saiu = page.waitForResponse((resposta) => resposta.url().endsWith("/logout?scope=local") && resposta.status() === 204);
+      await page.getByRole("button", { name: "Sair", exact: true }).click();
+      await saiu;
+      await page.waitForURL("**/login");
+      await page.goto(`${origem(vite.httpServer)}/usuarios`);
+      await page.waitForURL("**/login");
+      const aposSair = await sessoesDoOperador();
+      assert.ok(!aposSair.has(sessaoAtual) && !aposSair.has(sessaoGoogle));
+      assert.ok(aposSair.has(sessaoDeOutroAcesso), "logout deve preservar o outro acesso do administrador");
       await page.close();
-      console.log(`OK Playwright administração ${viewport.width}x${viewport.height}: senha, retomada explícita, prévia, confirmação e recuperação`);
+      console.log(`OK Playwright administração ${viewport.width}x${viewport.height}: senha, troca de sessão Google, sessão independente preservada e logout`);
     }
-  } finally { await browser.close(); }
+  } finally {
+    operador.token = outroAcesso;
+    await browser.close();
+  }
 }
 
 async function main() {
@@ -421,7 +463,7 @@ async function main() {
     }
     renovarLogin(operador);
     assert.equal((await chamar(operador, `/usuarios/${nova.id}/exclusao-preview`)).total_registros, 0);
-    await testarAdministracaoNoNavegador(vite, api, operador, contas.find((item) => item.usuario.id === nova.id));
+    await testarAdministracaoNoNavegador(vite, api, fixture, operador, contas.find((item) => item.usuario.id === nova.id));
     await chamar(operador, `/usuarios/${nova.id}`, 200, "DELETE", { confirmacao: "EXCLUIR" });
     await chamar(operador, `/usuarios/${nova.id}`, 404);
     const antesBia = (await fixture.query("SELECT * FROM propriedades WHERE usuario_id=$1", [bia.usuario.id])).rows;
