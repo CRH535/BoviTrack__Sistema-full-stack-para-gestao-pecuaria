@@ -136,16 +136,15 @@ test.afterEach(async ({ page }) => {
   await expect(page.locator('[class*="black-hole-"]')).toHaveCount(0);
 });
 
-test("login mantém a recuperação desativada e permite revisar a senha antes de entrar", async ({ page }) => {
+test("login oferece recuperação e permite revisar a senha antes de entrar", async ({ page }) => {
   await page.route(`${auth}/token**`, (route) => {
     if (route.request().method() === "OPTIONS") return route.fulfill({ headers, status: 204 });
     return json(route, { error_code: "invalid_credentials", msg: "Invalid login credentials" }, 400);
   });
   await page.goto("/login");
-  const recuperar = page.getByRole("button", { name: "Esqueceu sua senha?" });
+  const recuperar = page.getByRole("link", { name: "Esqueceu sua senha?" });
   await expect(recuperar).toBeVisible();
-  await expect(recuperar).toBeDisabled();
-  await expect(recuperar).toHaveAttribute("type", "button");
+  await expect(recuperar).toHaveAttribute("href", "/recuperar-senha");
 
   const email = page.getByLabel("Email", { exact: true });
   const senha = page.getByLabel("Senha", { exact: true });
@@ -153,6 +152,8 @@ test("login mantém a recuperação desativada e permite revisar a senha antes d
   await expect(senha).toHaveAttribute("autocomplete", "current-password");
   await email.fill("teste@example.test");
   await email.press("Tab");
+  await expect(recuperar).toBeFocused();
+  await recuperar.press("Tab");
   await expect(senha).toBeFocused();
   await senha.fill("senha-ficticia");
   await page.getByRole("button", { name: "Mostrar senha" }).click();
@@ -173,7 +174,7 @@ test("cadastro mantém o Google e valida a confirmação de senha antes do envio
   });
   await page.goto("/cadastro");
   await expect(page.getByRole("button", { name: "Continuar com Google" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Esqueceu sua senha?" })).toHaveCount(0);
+  await expect(page.getByText("Esqueceu sua senha?")).toHaveCount(0);
   await page.getByLabel("Nome", { exact: true }).fill("Produtor Teste");
   await page.getByLabel("Email", { exact: true }).fill("teste@example.test");
   const senha = page.getByLabel("Senha", { exact: true });

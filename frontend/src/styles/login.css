@@ -103,15 +103,92 @@
   gap: 0.5rem;
   margin-top: 0.625rem;
 }
-.login-panel .login-password-label button {
-  width: auto;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
+.login-password-label a,
+.login-panel .recovery-link {
+  color: var(--accent-text);
+  text-decoration: none;
+  font-size: var(--font-sm);
+  font-weight: var(--weight-semibold);
+}
+.login-password-label a:hover,
+.login-panel .recovery-link:hover {
+  text-decoration: underline;
+}
+.login-panel button.recovery-link {
+  display: block;
+  margin: 0.75rem auto 0;
+  padding: 0 1rem;
   border: 0;
   background: transparent;
-  color: var(--accent-text);
-  opacity: 0.8;
+  box-shadow: none;
+}
+.login-panel .auth-kicker:has(svg) {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.login-panel .recovery-note + button:disabled {
+  color: #c0cec8;
+  background: var(--surface-soft);
+  border-color: var(--border-strong);
+  opacity: 1;
+}
+.login-panel .recovery-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1.5rem;
+  padding: 0.75rem;
+  min-height: var(--login-control-height);
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: white;
+  font-weight: 700;
+  text-decoration: none;
+}
+.login-panel .recovery-action:hover {
+  background: var(--accent-hover);
+}
+.recovery-note {
+  margin: 0;
+  font-size: var(--font-sm);
+}
+.recovery-strength {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.375rem 0.75rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+}
+.recovery-strength span {
+  display: flex;
+  gap: 0.375rem;
+  min-height: 1.5em;
+  align-items: center;
+}
+.recovery-strength[data-nivel="0"] span {
+  grid-column: 1 / -1;
+}
+.recovery-strength i {
+  flex: 1;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--surface-soft);
+}
+.recovery-strength[data-nivel="1"] i:first-child {
+  background: #ff9188;
+}
+.recovery-strength[data-nivel="2"] i:not(:last-child) {
+  background: #ffd485;
+}
+.recovery-strength[data-nivel="3"] i {
+  background: var(--accent-text);
+}
+.recovery-strength small {
+  grid-column: 1 / -1;
+  font-size: inherit;
 }
 .login-panel input,
 .login-panel .login-card form > button,

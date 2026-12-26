@@ -1,7 +1,15 @@
 import Marca from "./Marca";
 import "../styles/login.css";
 
-export default function LayoutAcesso({ cadastro = false, children }) {
+export default function LayoutAcesso({
+  cadastro = false,
+  destaque = cadastro ? "Novo no BoviTrack?" : "Bem-vindo de volta",
+  titulo = cadastro ? "Crie sua conta" : "Acesse sua conta",
+  descricao = cadastro
+    ? "Organize seu rebanho e acompanhe sua propriedade."
+    : "Entre para acompanhar seu rebanho e sua propriedade.",
+  children,
+}) {
   const tituloId = cadastro ? "cadastro-title" : "login-title";
 
   return (
@@ -23,15 +31,9 @@ export default function LayoutAcesso({ cadastro = false, children }) {
       <section className="login-panel" aria-labelledby={tituloId}>
         <div className={cadastro ? "login-card register-card" : "login-card"}>
           <Marca />
-          <span className="auth-kicker">
-            {cadastro ? "Novo no BoviTrack?" : "Bem-vindo de volta"}
-          </span>
-          <h1 id={tituloId}>{cadastro ? "Crie sua conta" : "Acesse sua conta"}</h1>
-          <p>
-            {cadastro
-              ? "Organize seu rebanho e acompanhe sua propriedade."
-              : "Entre para acompanhar seu rebanho e sua propriedade."}
-          </p>
+          <span className="auth-kicker">{destaque}</span>
+          <h1 id={tituloId}>{titulo}</h1>
+          <p>{descricao}</p>
           {children}
         </div>
       </section>

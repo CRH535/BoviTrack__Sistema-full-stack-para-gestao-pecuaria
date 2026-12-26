@@ -67,9 +67,9 @@ function Login() {
 
         <div className="login-password-label">
           <label htmlFor="senha">Senha</label>
-          <button type="button" disabled title="Recuperação de senha ainda indisponível">
+          <Link to="/recuperar-senha">
             Esqueceu sua senha?
-          </button>
+          </Link>
         </div>
         <PasswordInput
           id="senha"

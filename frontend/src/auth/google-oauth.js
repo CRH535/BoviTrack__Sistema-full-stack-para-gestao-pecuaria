@@ -9,7 +9,7 @@ export function destinoInterno(origem) {
   if (typeof destino !== "string") return "/";
   const caminho = destino.split(/[?#]/, 1)[0];
   if (!/^\/(?:[\w-]+(?:\/[\w-]+)*\/?)?$/.test(caminho) || /[\\\p{Cc}]/u.test(destino) ||
-      /^\/(?:login|cadastro|auth|verificar-email)(?:\/|$)/i.test(caminho)) return "/";
+      /^\/(?:login|cadastro|auth|verificar-email|recuperar-senha|redefinir-senha)(?:\/|$)/i.test(caminho)) return "/";
   const url = new URL(destino, "https://bovitrack.invalid");
   for (const params of [url.searchParams, new URLSearchParams(url.hash.slice(1))]) {
     if (["code", "access_token", "refresh_token", "provider_token"].some((campo) => params.has(campo))) return "/";
