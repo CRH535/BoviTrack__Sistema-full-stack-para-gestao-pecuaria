@@ -1,0 +1,216 @@
+/* O login usa a paleta escura independentemente do tema do painel. */
+.login-screen {
+  --text: #f4f7f5;
+  --text-muted: #c0cec8;
+  --label: var(--text);
+  --placeholder: #a8bab1;
+  --surface-input: #1a2b25;
+  --surface-soft: #2a4037;
+  --border-strong: #70847b;
+  --accent: #147d52;
+  --accent-hover: #116d47;
+  --accent-text: #72ebae;
+  --accent-soft: #113b2c;
+  --accent-border: #2ead73;
+  --focus-ring: #72ebae;
+  --danger: #ffcbc7;
+  --danger-soft: #3c2225;
+  --danger-border: #a65356;
+  --icon-button: 20px;
+  --login-control-height: 3.25rem;
+  color-scheme: dark;
+  display: grid;
+  grid-template-columns: 54% 46%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  color: var(--text);
+  background: #101c19;
+}
+
+.login-screen .brand-wordmark-light {
+  display: none;
+}
+.login-screen .brand-wordmark-dark {
+  display: block;
+  width: 12rem;
+}
+.login-screen .auth-kicker {
+  font-size: 0.8125rem;
+  letter-spacing: 0.075em;
+}
+
+.login-hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3rem;
+  padding: clamp(2rem, 3.6vw, 5rem) clamp(2rem, 3.7vw, 6rem) clamp(2rem, 9.5vh, 8rem);
+  background:
+    linear-gradient(180deg, transparent 46%, rgb(0 37 20 / 22%) 61%, #002514 100%),
+    linear-gradient(135deg, rgb(5 29 22 / 54%), transparent 40%),
+    url("../assets/login-nelore.webp") 55% 40% / cover no-repeat;
+}
+.login-hero .auth-kicker,
+.login-hero p {
+  margin-bottom: 0;
+  color: #fff;
+}
+.login-hero p {
+  font-size: clamp(1rem, 1.06vw, 1.25rem);
+  text-wrap: balance;
+}
+.login-hero .login-slogan {
+  margin: 0.5rem 0 0.75rem;
+  font-size: clamp(2rem, 3.16vw, 4.25rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+}
+
+.login-panel {
+  display: grid;
+  place-items: center;
+  padding: clamp(1.5rem, 4vh, 3rem) clamp(1.5rem, 4vw, 4rem);
+}
+.login-panel .login-card {
+  width: min(100%, 27rem);
+}
+.login-panel .brand {
+  display: flex;
+  margin-bottom: clamp(1.5rem, 3.5vh, 2.5rem);
+}
+.login-panel h1 {
+  font-size: clamp(1.8rem, 3vw, 2.1rem);
+}
+.login-panel .login-card > p:not(.form-message):not(.auth-switch) {
+  margin-bottom: 0;
+  font-size: 1rem;
+  text-wrap: balance;
+}
+.login-panel form {
+  gap: 0.625rem;
+  margin-top: 1.5rem;
+}
+.login-panel label {
+  margin: 0;
+  font-size: var(--font-sm);
+}
+.login-password-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.625rem;
+}
+.login-panel .login-password-label button {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  opacity: 0.8;
+}
+.login-panel input,
+.login-panel .login-card form > button,
+.login-panel .login-card .google-auth-button {
+  min-height: var(--login-control-height);
+  border-radius: 0.5rem;
+}
+.login-panel input {
+  padding-left: 1rem;
+  font-size: 1rem;
+}
+.login-panel input:focus {
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 3px rgb(46 173 115 / 30%);
+}
+.login-panel input:autofill {
+  -webkit-text-fill-color: var(--text);
+  box-shadow: 0 0 0 1000px var(--surface-input) inset;
+  caret-color: var(--text);
+}
+.login-panel .password-field .password-toggle {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+}
+.login-panel .login-card form > button {
+  margin-top: 0.75rem;
+  font-weight: 700;
+  font-size: 1rem;
+}
+.login-panel .auth-divider {
+  gap: 1rem;
+  margin: 1.25rem 0;
+  font-size: 1rem;
+}
+.login-panel .login-card .google-auth-button {
+  background: #131314;
+  border-color: #8e918f;
+  color: #e3e3e3;
+}
+.login-panel .login-card .google-auth-button:hover:not(:disabled) {
+  background: #232425;
+  border-color: #b6b9b7;
+}
+.login-panel .auth-switch,
+.login-panel .login-card .form-message {
+  font-size: var(--font-sm);
+}
+
+@media (max-width: 900px) {
+  .login-screen {
+    grid-template-columns: 1fr;
+  }
+  .login-hero {
+    display: none;
+  }
+  .login-panel {
+    padding-inline: clamp(1.25rem, 6vw, 2.5rem);
+  }
+}
+
+@media (max-height: 720px) {
+  .login-panel .brand {
+    margin-bottom: 1rem;
+  }
+  .login-panel .auth-divider {
+    margin: 0.875rem 0;
+  }
+  .login-panel form,
+  .login-panel .auth-switch {
+    margin-top: 1rem;
+  }
+  .login-hero {
+    padding-block: 2rem;
+  }
+}
+
+@media (max-height: 660px) {
+  .login-panel {
+    --login-control-height: 2.875rem;
+    padding-block: 0.75rem;
+  }
+  .login-panel .brand {
+    margin-bottom: 0.75rem;
+  }
+  .login-panel .brand-wordmark-dark {
+    width: 10rem;
+  }
+  .login-panel form {
+    margin-top: 0.75rem;
+    gap: 0.375rem;
+  }
+  .login-panel .auth-divider {
+    margin: 0.625rem 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-screen :is(button, input) {
+    transition: none;
+  }
+}

@@ -6,6 +6,7 @@ import PasswordInput from "../components/PasswordInput";
 import Marca from "../components/Marca";
 import GoogleAuthButton from "../components/GoogleAuthButton";
 import { destinoInterno } from "../auth/google-oauth";
+import "../styles/login.css";
 
 function Login() {
   const location = useLocation();
@@ -42,25 +43,26 @@ function Login() {
   }
 
   return (
-    <main className="login-page">
-      <section className="auth-visual" aria-hidden="true">
-        <div className="auth-visual-content">
-          <Marca className="auth-brand" />
-          <div>
-            <span className="auth-kicker">Gestão pecuária simples</span>
-            <h1>Gerencie melhor a sua produção.</h1>
-            <p>
-              Animais, lotes, vacinações e despesas organizados em um só lugar.
-            </p>
-          </div>
+    <main className="login-screen">
+      <div className="login-hero">
+        <Marca />
+        <div>
+          <span className="auth-kicker">Tecnologia para a pecuária</span>
+          <p className="login-slogan">
+            Seu rebanho. Sua gestão.<br />
+            Em um só lugar.
+          </p>
+          <p>
+            Acompanhe seu rebanho, controle seus custos e simplifique a gestão da sua propriedade.
+          </p>
         </div>
-      </section>
+      </div>
 
-      <section className="auth-panel">
+      <section className="login-panel" aria-labelledby="login-title">
         <div className="login-card">
-          <Marca className="auth-mobile-brand" />
+          <Marca />
           <span className="auth-kicker">Bem-vindo de volta</span>
-          <h1>Acesse sua conta</h1>
+          <h1 id="login-title">Acesse sua conta</h1>
           <p>Entre para acompanhar seu rebanho e sua propriedade.</p>
 
           {mensagem && (
@@ -76,6 +78,7 @@ function Login() {
             <label htmlFor="email">Email</label>
             <input
               id="email"
+              name="email"
               type="email"
               value={email}
               onChange={(evento) => setEmail(evento.target.value)}
@@ -84,9 +87,15 @@ function Login() {
               placeholder="seu@email.com"
             />
 
-            <label htmlFor="senha">Senha</label>
+            <div className="login-password-label">
+              <label htmlFor="senha">Senha</label>
+              <button type="button" disabled title="Recuperação de senha ainda indisponível">
+                Esqueceu sua senha?
+              </button>
+            </div>
             <PasswordInput
               id="senha"
+              name="senha"
               value={senha}
               onChange={(evento) => setSenha(evento.target.value)}
               autoComplete="current-password"
