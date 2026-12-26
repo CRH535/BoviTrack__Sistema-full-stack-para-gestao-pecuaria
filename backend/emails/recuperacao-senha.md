@@ -1,6 +1,13 @@
-# Recuperação de senha do BoviTrack
+# Confirmação de conta e recuperação de senha do BoviTrack
 
-O login abre `/recuperar-senha`. O frontend usa Supabase Auth diretamente, com a URL e a chave publicável já configuradas. Não há migration, endpoint Express, segredo adicional ou serviço de envio no backend. O arquivo HTML ao lado é um modelo para o painel do Supabase. Um build do aplicativo não o instala.
+O frontend usa o Supabase Auth diretamente. O build do aplicativo não instala os modelos. Em **Authentication → Emails → Templates**, o assunto e o corpo são campos separados.
+
+| Modelo | Assunto | Corpo | Retorno após a verificação |
+| --- | --- | --- | --- |
+| Confirm sign up | Confirme sua conta no BoviTrack | [confirmacao-conta.html](confirmacao-conta.html) | `/login` |
+| Reset password | Redefina sua senha do BoviTrack | [recuperacao-senha.html](recuperacao-senha.html) | `/redefinir-senha` |
+
+O [Supabase restringe a edição de modelos](https://supabase.com/docs/guides/auth/auth-email-templates#hosted-projects) em projetos Free criados a partir de 03/06/2026 com o serviço de envio padrão. Nesse caso, o painel e a API de gerenciamento bloqueiam a personalização. Verifique se a edição está disponível antes de testar o envio.
 
 ## Configuração por ambiente
 
@@ -8,8 +15,9 @@ O login abre `/recuperar-senha`. O frontend usa Supabase Auth diretamente, com a
 2. Em **Authentication → URL Configuration**, confira a **Site URL** do frontend e autorize o endereço exato de retorno em **Redirect URLs**. Por exemplo, para desenvolvimento em `http://localhost:5173`, adicione `http://localhost:5173/redefinir-senha`. Se usar `127.0.0.1` ou outra porta, a origem é diferente. Em homologação ou produção, use o domínio HTTPS daquele ambiente seguido de `/redefinir-senha`. Preserve os retornos de cadastro e do Google.
 3. Confirme o envio por e-mail, remetente, SMTP, limites e validade do link no Supabase. O contador da interface aguarda 60 segundos por reenvio para o último endereço na página. O provedor aplica os limites reais. Confira se o serviço de e-mail não reescreve ou abre o link antecipadamente.
 4. Verifique se `/bovitrack-email.png` está disponível na Site URL. É uma cópia PNG da marca horizontal oficial para o cabeçalho do e-mail. O texto alternativo identifica o BoviTrack quando o cliente bloqueia imagens.
-5. Guarde a versão anterior do template **Reset Password**. Use o assunto **Redefina sua senha do BoviTrack** e o conteúdo de [recuperacao-senha.html](recuperacao-senha.html). Preserve `{{ .ConfirmationURL }}` e `{{ .SiteURL }}`. O modelo padrão com o link de confirmação do Supabase também é compatível.
-6. Antes de disponibilizar, teste o link recebido, o comportamento em outra aba, a expiração, a reutilização e a entrada com a nova senha. Confirme que a senha antiga deixou de funcionar e que o mesmo usuário mantém o acesso às suas propriedades. Confira separadamente as sessões abertas em outros aparelhos. Não registre links, tokens ou senhas nas evidências.
+5. Guarde as versões anteriores. Confira **Sign In / Providers → Email → Email OTP expiration**. Os dois modelos informam 1 hora (3600 segundos). Se o prazo mudar, atualize ambos os textos. Salve cada assunto e HTML da tabela e confira os valores após recarregar. Preserve `{{ .ConfirmationURL }}` no botão para que o Supabase valide o link antes do retorno e `{{ .SiteURL }}` na imagem.
+6. Faça um cadastro novo e confira o assunto, o corpo e o botão no e-mail recebido. Abra o link no mesmo perfil de navegador. O SDK trata o retorno em `/login` e pode iniciar a sessão automaticamente. Nesse caso, saia e teste o login por senha. A rota `/auth/callback` é exclusiva do Google.
+7. Em `/recuperar-senha`, solicite a redefinição. Confira o segundo e-mail, a abertura de `/redefinir-senha` em outra aba, a expiração, a reutilização e a entrada com a nova senha. Confirme que a senha antiga deixou de funcionar e que o mesmo usuário mantém o acesso às suas propriedades. Confira separadamente as sessões abertas em outros aparelhos. Não registre links, tokens ou senhas nas evidências.
 
 ## Comportamento e limites
 
