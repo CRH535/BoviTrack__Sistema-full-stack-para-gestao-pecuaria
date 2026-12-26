@@ -136,6 +136,35 @@ test.afterEach(async ({ page }) => {
   await expect(page.locator('[class*="black-hole-"]')).toHaveCount(0);
 });
 
+test("login mantém a recuperação desativada e permite revisar a senha antes de entrar", async ({ page }) => {
+  await page.route(`${auth}/token**`, (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ headers, status: 204 });
+    return json(route, { error_code: "invalid_credentials", msg: "Invalid login credentials" }, 400);
+  });
+  await page.goto("/login");
+  const recuperar = page.getByRole("button", { name: "Esqueceu sua senha?" });
+  await expect(recuperar).toBeVisible();
+  await expect(recuperar).toBeDisabled();
+  await expect(recuperar).toHaveAttribute("type", "button");
+
+  const email = page.getByLabel("Email", { exact: true });
+  const senha = page.getByLabel("Senha", { exact: true });
+  await expect(email).toHaveAttribute("autocomplete", "email");
+  await expect(senha).toHaveAttribute("autocomplete", "current-password");
+  await email.fill("teste@example.test");
+  await email.press("Tab");
+  await expect(senha).toBeFocused();
+  await senha.fill("senha-ficticia");
+  await page.getByRole("button", { name: "Mostrar senha" }).click();
+  await expect(senha).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Ocultar senha" }).click();
+  await expect(senha).toHaveAttribute("type", "password");
+  await expect(senha).toBeFocused();
+  await senha.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText("Email ou senha inválidos");
+  await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeEnabled();
+});
+
 test("troca entre telas públicas sem a tela de carregamento da conta", async ({ page }) => {
   const cadastro = Promise.withResolvers();
   await page.route("**/src/pages/Cadastro.jsx*", async (route) => {
