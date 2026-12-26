@@ -136,6 +136,62 @@ test.afterEach(async ({ page }) => {
   await expect(page.locator('[class*="black-hole-"]')).toHaveCount(0);
 });
 
+test("login oferece recuperação e permite revisar a senha antes de entrar", async ({ page }) => {
+  await page.route(`${auth}/token**`, (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ headers, status: 204 });
+    return json(route, { error_code: "invalid_credentials", msg: "Invalid login credentials" }, 400);
+  });
+  await page.goto("/login");
+  const recuperar = page.getByRole("link", { name: "Esqueceu sua senha?" });
+  await expect(recuperar).toBeVisible();
+  await expect(recuperar).toHaveAttribute("href", "/recuperar-senha");
+
+  const email = page.getByLabel("Email", { exact: true });
+  const senha = page.getByLabel("Senha", { exact: true });
+  await expect(email).toHaveAttribute("autocomplete", "email");
+  await expect(senha).toHaveAttribute("autocomplete", "current-password");
+  await email.fill("teste@example.test");
+  await email.press("Tab");
+  await expect(recuperar).toBeFocused();
+  await recuperar.press("Tab");
+  await expect(senha).toBeFocused();
+  await senha.fill("senha-ficticia");
+  await page.getByRole("button", { name: "Mostrar senha" }).click();
+  await expect(senha).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Ocultar senha" }).click();
+  await expect(senha).toHaveAttribute("type", "password");
+  await expect(senha).toBeFocused();
+  await senha.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText("Email ou senha inválidos");
+  await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeEnabled();
+});
+
+test("cadastro mantém o Google e valida a confirmação de senha antes do envio", async ({ page }) => {
+  let tentativas = 0;
+  await page.route(`${auth}/signup**`, (route) => {
+    tentativas++;
+    return route.abort();
+  });
+  await page.goto("/cadastro");
+  await expect(page.getByRole("button", { name: "Continuar com Google" })).toBeVisible();
+  await expect(page.getByText("Esqueceu sua senha?")).toHaveCount(0);
+  await page.getByLabel("Nome", { exact: true }).fill("Produtor Teste");
+  await page.getByLabel("Email", { exact: true }).fill("teste@example.test");
+  const senha = page.getByLabel("Senha", { exact: true });
+  const confirmar = page.getByLabel("Confirmar senha", { exact: true });
+  await senha.fill("senha-ficticia");
+  await confirmar.fill("senha-diferente");
+  await page.getByRole("button", { name: "Mostrar confirmação de senha" }).click();
+  await expect(confirmar).toHaveAttribute("type", "text");
+  await expect(senha).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Ocultar confirmação de senha" }).click();
+  await expect(confirmar).toHaveAttribute("type", "password");
+  await expect(confirmar).toBeFocused();
+  await confirmar.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText("As senhas não coincidem.");
+  expect(tentativas).toBe(0);
+});
+
 test("troca entre telas públicas sem a tela de carregamento da conta", async ({ page }) => {
   const cadastro = Promise.withResolvers();
   await page.route("**/src/pages/Cadastro.jsx*", async (route) => {

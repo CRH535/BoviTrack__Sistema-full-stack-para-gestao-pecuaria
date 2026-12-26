@@ -22,6 +22,8 @@ const Pesagens = lazy(() => import("./pages/Pesagens"));
 const Desmamas = lazy(() => import("./pages/Desmamas"));
 const Login = lazy(() => import("./pages/Login"));
 const Cadastro = lazy(() => import("./pages/Cadastro"));
+const RecuperarSenha = lazy(() => import("./pages/RecuperarSenha"));
+const RedefinirSenha = lazy(() => import("./pages/RedefinirSenha"));
 const Usuarios = lazy(() => import("./pages/Usuarios"));
 const MinhaConta = lazy(() => import("./pages/MinhaConta"));
 const Configuracoes = lazy(() => import("./pages/Configuracoes"));
@@ -43,6 +45,8 @@ function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/cadastro" element={<Cadastro />} />
+          <Route path="/recuperar-senha" element={<RecuperarSenha />} />
+          <Route path="/redefinir-senha" element={<RedefinirSenha />} />
           <Route path={rotaCallback} element={<AuthCallback />} />
           <Route path="/verificar-email" element={<Navigate to="/login" replace />} />
 

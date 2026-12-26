@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
 import PasswordInput from "../components/PasswordInput";
-import Marca from "../components/Marca";
+import LayoutAcesso from "../components/LayoutAcesso";
 import GoogleAuthButton from "../components/GoogleAuthButton";
 import { destinoInterno } from "../auth/google-oauth";
 
@@ -42,83 +42,68 @@ function Login() {
   }
 
   return (
-    <main className="login-page">
-      <section className="auth-visual" aria-hidden="true">
-        <div className="auth-visual-content">
-          <Marca className="auth-brand" />
-          <div>
-            <span className="auth-kicker">Gestão pecuária simples</span>
-            <h1>Gerencie melhor a sua produção.</h1>
-            <p>
-              Animais, lotes, vacinações e despesas organizados em um só lugar.
-            </p>
-          </div>
+    <LayoutAcesso>
+      {mensagem && (
+        <p
+          role={mensagemSucesso ? "status" : "alert"}
+          className={`form-message${mensagemSucesso ? " success-message" : ""}`}
+        >
+          {mensagem}
+        </p>
+      )}
+
+      <form onSubmit={entrar}>
+        <label htmlFor="email">Email</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          value={email}
+          onChange={(evento) => setEmail(evento.target.value)}
+          autoComplete="email"
+          required
+          placeholder="seu@email.com"
+        />
+
+        <div className="login-password-label">
+          <label htmlFor="senha">Senha</label>
+          <Link to="/recuperar-senha">
+            Esqueceu sua senha?
+          </Link>
         </div>
-      </section>
+        <PasswordInput
+          id="senha"
+          name="senha"
+          value={senha}
+          onChange={(evento) => setSenha(evento.target.value)}
+          autoComplete="current-password"
+          required
+          placeholder="Digite sua senha"
+        />
 
-      <section className="auth-panel">
-        <div className="login-card">
-          <Marca className="auth-mobile-brand" />
-          <span className="auth-kicker">Bem-vindo de volta</span>
-          <h1>Acesse sua conta</h1>
-          <p>Entre para acompanhar seu rebanho e sua propriedade.</p>
+        <Button startIcon="entrar" loading={carregando || enviando}
+          type="submit"
+          disabled={carregando || enviando || googleOcupado}
+        >
+          {carregando
+            ? "Verificando sessão..."
+            : enviando
+              ? "Entrando..."
+              : "Entrar"}
+        </Button>
+      </form>
 
-          {mensagem && (
-            <p
-              role={mensagemSucesso ? "status" : "alert"}
-              className={`form-message${mensagemSucesso ? " success-message" : ""}`}
-            >
-              {mensagem}
-            </p>
-          )}
-
-          <form onSubmit={entrar}>
-            <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(evento) => setEmail(evento.target.value)}
-              autoComplete="email"
-              required
-              placeholder="seu@email.com"
-            />
-
-            <label htmlFor="senha">Senha</label>
-            <PasswordInput
-              id="senha"
-              value={senha}
-              onChange={(evento) => setSenha(evento.target.value)}
-              autoComplete="current-password"
-              required
-              placeholder="Digite sua senha"
-            />
-
-            <Button startIcon="entrar" loading={carregando || enviando}
-              type="submit"
-              disabled={carregando || enviando || googleOcupado}
-            >
-              {carregando
-                ? "Verificando sessão..."
-                : enviando
-                  ? "Entrando..."
-                  : "Entrar"}
-            </Button>
-          </form>
-
-          <GoogleAuthButton
-            destino={destinoLogin}
-            disabled={carregando || enviando}
-            ocupado={googleOcupado}
-            setOcupado={setGoogleOcupado}
-            mensagem={(texto) => { setMensagemSucesso(false); setMensagem(texto); }}
-          />
-          <p className="auth-switch">
-            Ainda não tem uma conta? <Link to="/cadastro" state={{ from: origem }}>Criar conta</Link>
-          </p>
-        </div>
-      </section>
-    </main>
+      <GoogleAuthButton
+        destino={destinoLogin}
+        disabled={carregando || enviando}
+        ocupado={googleOcupado}
+        setOcupado={setGoogleOcupado}
+        mensagem={(texto) => { setMensagemSucesso(false); setMensagem(texto); }}
+      />
+      <p className="auth-switch">
+        Ainda não tem uma conta? <Link to="/cadastro" state={{ from: origem }}>Criar conta</Link>
+      </p>
+    </LayoutAcesso>
   );
 }
 

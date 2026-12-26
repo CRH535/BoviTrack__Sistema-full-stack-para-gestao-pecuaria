@@ -7,6 +7,7 @@ test("Google desligado por padrão e retorno interno com filtros e âncora", () 
   assert.equal(destinoInterno({ pathname: "/animais/7", search: "?tab=peso", hash: "#novo" }), "/animais/7?tab=peso#novo");
   for (const valor of [undefined, "https://fora.test", "//fora.test", "/\\fora", "/%2fhost", "/%255cfora",
     "/login", "/LOGIN/", "/cadastro?x", "/auth/callback#x", "/verificar-email", "/./login", "/%6cogin",
+    "/recuperar-senha", "/redefinir-senha?code=teste", "/redefinir-senha",
     "/animais/..//fora", "/animais\n", "/animais?code=teste", "/animais#access_token=teste"]) {
     assert.equal(destinoInterno(valor), "/", valor);
   }

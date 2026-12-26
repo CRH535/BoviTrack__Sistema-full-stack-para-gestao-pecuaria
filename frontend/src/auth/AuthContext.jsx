@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { definirSessaoAcesso } from "../services/api";
-import { chaveSessaoSupabase, supabase, verificarGoogle } from "./supabase";
+import { chaveSessaoSupabase, recuperacao, supabase, verificarGoogle } from "./supabase";
 import { googleHabilitado, iniciarGoogle } from "./google-oauth";
 import AuthContext from "./auth-context";
 import { completarNome, nomeConta, nomeGooglePendente } from "./nome-conta";
@@ -177,6 +177,7 @@ export function AuthProvider({ children }) {
       encerrandoSessao,
       login,
       loginComGoogle,
+      recuperacao,
       reautenticar,
       cadastrar,
       logout,

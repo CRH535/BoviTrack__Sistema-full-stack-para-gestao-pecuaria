@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Redefina sua senha do BoviTrack</title>
+  </head>
+  <body style="margin:0;background:#eff5f1;font-family:Arial,sans-serif;color:#182d25">
+    <div style="display:none;max-height:0;overflow:hidden">Abra este link no mesmo navegador em que pediu a recuperação.</div>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eff5f1">
+      <tr>
+        <td align="center" style="padding:32px 14px">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:548px;background:#ffffff;border-radius:14px">
+            <tr>
+              <td style="padding:24px 28px;background:#101c19;border-radius:14px 14px 0 0">
+                <img src="{{ .SiteURL }}/bovitrack-email.png" width="164" alt="BoviTrack" style="display:block;color:#f4f7f5;font-size:24px;font-weight:bold;border:0">
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:32px 28px;font-size:16px;line-height:1.55">
+                <h1 style="font-size:26px;line-height:1.2;margin:0 0 16px">Redefina sua senha</h1>
+                <p style="margin:0">Recebemos um pedido para alterar a senha da sua conta no BoviTrack.</p>
+                <p style="margin:14px 0 22px">Abra o link abaixo no <strong>mesmo navegador e dispositivo</strong> em que fez o pedido.</p>
+                <table role="presentation" cellspacing="0" cellpadding="0">
+                  <tr>
+                    <td bgcolor="#147d52" style="border-radius:8px">
+                      <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 24px;color:#ffffff;font-weight:bold;text-decoration:none">Redefinir minha senha</a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="font-size:14px;color:#466257;margin:22px 0">O link é de uso único. Se ele expirar, solicite outro em “Esqueceu sua senha?” na tela de login.</p>
+                <p style="font-size:14px;color:#466257;border-top:1px solid #dbe7e0;padding-top:18px;margin:0">Se você não fez esse pedido, ignore este e-mail. Não compartilhe o link com ninguém.</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

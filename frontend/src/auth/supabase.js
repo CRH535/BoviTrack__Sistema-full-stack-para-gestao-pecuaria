@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { lerRetorno, rotaCallback } from "./google-oauth";
+import { capturarCodigo, criarRecuperacao } from "./recuperacao-senha";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const chave = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -12,6 +13,7 @@ export async function verificarGoogle(signal) {
   return (await resposta.json()).external?.google === true;
 }
 
+export const recuperacao = criarRecuperacao(url, chave, capturarCodigo(new URL(window.location.href), window.history));
 export const retornoGoogle = lerRetorno(new URL(window.location.href));
 
 export const chaveSessaoSupabase = url ? `bovitrack-supabase-${new URL(url).host}` : null;
