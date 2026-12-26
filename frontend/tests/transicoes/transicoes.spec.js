@@ -165,6 +165,32 @@ test("login mantém a recuperação desativada e permite revisar a senha antes d
   await expect(page.getByRole("button", { name: "Entrar", exact: true })).toBeEnabled();
 });
 
+test("cadastro mantém o Google e valida a confirmação de senha antes do envio", async ({ page }) => {
+  let tentativas = 0;
+  await page.route(`${auth}/signup**`, (route) => {
+    tentativas++;
+    return route.abort();
+  });
+  await page.goto("/cadastro");
+  await expect(page.getByRole("button", { name: "Continuar com Google" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Esqueceu sua senha?" })).toHaveCount(0);
+  await page.getByLabel("Nome", { exact: true }).fill("Produtor Teste");
+  await page.getByLabel("Email", { exact: true }).fill("teste@example.test");
+  const senha = page.getByLabel("Senha", { exact: true });
+  const confirmar = page.getByLabel("Confirmar senha", { exact: true });
+  await senha.fill("senha-ficticia");
+  await confirmar.fill("senha-diferente");
+  await page.getByRole("button", { name: "Mostrar confirmação de senha" }).click();
+  await expect(confirmar).toHaveAttribute("type", "text");
+  await expect(senha).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Ocultar confirmação de senha" }).click();
+  await expect(confirmar).toHaveAttribute("type", "password");
+  await expect(confirmar).toBeFocused();
+  await confirmar.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText("As senhas não coincidem.");
+  expect(tentativas).toBe(0);
+});
+
 test("troca entre telas públicas sem a tela de carregamento da conta", async ({ page }) => {
   const cadastro = Promise.withResolvers();
   await page.route("**/src/pages/Cadastro.jsx*", async (route) => {
