@@ -1,4 +1,6 @@
+const { bloquearAnimais } = require("../services/bloqueiosRebanho");
 const express = require("express");
+const { contextoManual, ConflitoEvento, conferirEventoManual } = require("./contextoEventoManual");
 const { rotaComBanco } = require("../database/contextoRls");
 const { registrarErro } = require("../utils/log");
 const {
@@ -26,7 +28,7 @@ router.param("id", validarParametroId);
 
 async function buscarDesmamaPermitida(id, usuario, cliente, bloquear = false) {
   const resultado = await cliente.query(
-    `SELECT d.*, a.propriedade_id, a.data_nascimento, a.nome AS animal,
+    `SELECT d.*, d.xmin::text AS versao, a.propriedade_id, a.data_nascimento, a.nome AS animal,
             a.numero_brinco, a.mae_id AS mae_cadastrada_id
        FROM desmamas d
        JOIN animais a ON a.id = d.animal_id
@@ -37,6 +39,21 @@ async function buscarDesmamaPermitida(id, usuario, cliente, bloquear = false) {
     [id, usuario.perfil, usuario.id],
   );
   return resultado.rows[0] || null;
+}
+
+// A validação do PostgreSQL também pede FOR SHARE na mãe. Reserve ambas
+// em ordem antes de bloquear o manejo, inclusive quando a mãe vem do cadastro.
+async function bloquearManejo(cliente, ator, id, maeInformada) {
+  const origem = await buscarDesmamaPermitida(id, ator, cliente);
+  if (!origem) return null;
+  const ids = [origem.animal_id, origem.mae_id, origem.mae_cadastrada_id, maeInformada].filter(Boolean);
+  const animais = await bloquearAnimais(cliente, ator, ids);
+  if (!animais.some(a => a.id === origem.animal_id)) return null;
+  const atual = await buscarDesmamaPermitida(id, ator, cliente, true);
+  if (!atual || atual.animal_id !== origem.animal_id || atual.propriedade_id !== origem.propriedade_id ||
+      atual.mae_id !== origem.mae_id ||
+      atual.mae_cadastrada_id !== origem.mae_cadastrada_id) return null;
+  return atual;
 }
 
 async function validarReferencias(dados, animal, usuario, cliente) {
@@ -167,6 +184,13 @@ router.post("/animais/:animalId/desmamas", rotaComBanco(async (req, res, cliente
     if (normalizada.erro) return responder(400, { mensagem: normalizada.erro });
     const dados = normalizada.valor;
     dados.maeId = dados.maeId || animal.mae_id || null;
+    if (dados.maeId) {
+      const atuais = await bloquearAnimais(cliente, req.usuario, [animalId, dados.maeId]);
+      const atual = atuais.find(a => a.id === animalId);
+      if (!atual || atual.propriedade_id !== animal.propriedade_id || atual.mae_id !== animal.mae_id) {
+        return responder(404, { mensagem: "Animal não encontrado" });
+      }
+    }
     const erroReferencias = await validarReferencias(dados, animal, req.usuario, cliente);
     if (erroReferencias) return responder(400, { mensagem: erroReferencias });
 
@@ -209,7 +233,7 @@ router.put("/desmamas/:id", rotaComBanco(async (req, res, cliente, responder) =>
   try {
     const id = converterId(req.params.id);
     if (!id) return responder(400, { mensagem: "ID da desmama inválido" });
-    const atual = await buscarDesmamaPermitida(id, req.usuario, cliente, true);
+    const atual = await bloquearManejo(cliente, req.usuario, id, converterId(req.body?.mae_id));
     if (!atual) { return responder(404, { mensagem: "Desmama não encontrada" }); }
     if (["CONCLUIDA", "CANCELADA"].includes(atual.status)) {
       return responder(409, { mensagem: "Eventos concluídos ou cancelados permanecem somente no histórico" });
@@ -262,7 +286,7 @@ router.post("/desmamas/:id/concluir", rotaComBanco(async (req, res, cliente, res
     if (observacao.erro) return responder(400, { mensagem: observacao.erro });
     const id = converterId(req.params.id);
     if (!id) return responder(400, { mensagem: "ID da desmama inválido" });
-    const atual = await buscarDesmamaPermitida(id, req.usuario, cliente, true);
+    const atual = await bloquearManejo(cliente, req.usuario, id);
     if (!atual) {
       return responder(404, { mensagem: "Desmama não encontrada" });
     }
@@ -287,6 +311,7 @@ router.post("/desmamas/:id/concluir", rotaComBanco(async (req, res, cliente, res
     }
 
     if (atual.tipo_desmama === "TEMPORARIA") {
+      if (req.get("X-Confirmacao-Evento") !== undefined) return responder(400, { mensagem: "Confirmação não aplicável" });
       const dataFim = normalizarDataCalendario(req.body.data_fim, "Data de fim");
       if (dataFim.erro || !atual.data_inicio || dataFim.valor < String(atual.data_inicio)) {
         return responder(400, { mensagem: dataFim.erro || "Data de fim inválida para a desmama temporária" });
@@ -314,6 +339,10 @@ router.post("/desmamas/:id/concluir", rotaComBanco(async (req, res, cliente, res
       return responder(400, { mensagem: "A desmama não pode ser anterior ao nascimento" });
     }
 
+    await conferirEventoManual(cliente, req.usuario, contextoManual(req, "desmama"), animal, {
+      dataPesagem: data.valor, pesoKg: peso, tipoPesagem: "DESMAMA", metodo,
+      loteId, observacao: observacao.valor, observacaoPesagem: observacao.valor || atual.observacao,
+    }, { id: atual.id, versao: atual.versao });
     const pesagem = await cliente.query(
       `INSERT INTO pesagens
               (animal_id, data_pesagem, peso_kg, tipo_pesagem, metodo,
@@ -340,6 +369,7 @@ router.post("/desmamas/:id/concluir", rotaComBanco(async (req, res, cliente, res
     await sincronizarPesoAtual(cliente, animal.id);
     responder(200, { mensagem: "Desmama concluída e pesagem registrada com sucesso!", desmama: resultado.rows[0], pesagem: pesagem.rows[0] });
   } catch (erro) {
+    if (erro instanceof ConflitoEvento) return responder(409, erro.corpo);
     if (erro.code === "23514" && ["desmamas_referencias_consistentes", "desmamas_periodo_check", "desmamas_conclusao_check"].includes(erro.constraint)) {
       return responder(400, { mensagem: "Datas e referencias da desmama devem permanecer compativeis com o animal" });
     }

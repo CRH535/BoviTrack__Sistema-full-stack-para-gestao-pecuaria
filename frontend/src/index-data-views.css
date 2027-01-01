@@ -1,0 +1,499 @@
+
+.section-heading {
+  margin: 34px 0 16px;
+}
+.section-heading h2 {
+  font-size: 1.2rem;
+}
+
+.record-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 16px;
+}
+
+.record-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 210px;
+  padding: 21px;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.record-card:hover {
+  border-color: var(--border-hover);
+  box-shadow: var(--shadow);
+  transform: translateY(-2px);
+}
+.record-card p {
+  margin-bottom: 5px;
+  font-size: 0.82rem;
+}
+
+.property-owner-details {
+  margin-top: 10px;
+  padding-top: 11px;
+  border-top: 1px solid var(--border);
+}
+
+.property-owner-details p:last-child {
+  margin-bottom: 0;
+}
+.property-owner-details a {
+  color: var(--accent-text);
+  overflow-wrap: anywhere;
+}
+.property-owner-details a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.property-card-expanded {
+  grid-column: 1 / -1;
+}
+.property-weather {
+  min-width: 0;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.property-weather h4 {
+  margin-bottom: 14px;
+}
+
+.weather-panel {
+  min-width: 0;
+  margin-top: 18px;
+  padding: 21px;
+}
+.weather-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.weather-select-label {
+  display: grid;
+  max-width: 340px;
+  margin-top: 18px;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.weather-select-label select {
+  width: 100%;
+}
+.weather-content {
+  min-width: 0;
+}
+.weather-message {
+  display: grid;
+  min-height: 145px;
+  align-content: center;
+  justify-items: start;
+  gap: 10px;
+  color: var(--text-muted);
+}
+.weather-message p {
+  margin: 0;
+}
+.weather-current {
+  display: flex;
+  min-width: 0;
+  margin: 20px 0 16px;
+  align-items: center;
+  gap: 16px;
+}
+.weather-symbol {
+  flex: 0 0 auto;
+  font-size: clamp(2.5rem, 5vw, 3.5rem);
+  line-height: 1;
+}
+.weather-current-main {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.weather-current-main strong {
+  color: var(--text);
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  line-height: 1.1;
+}
+.weather-current-main span {
+  color: var(--text);
+  font-weight: 700;
+}
+.weather-current-main small {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.weather-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 9px;
+}
+.weather-metrics span {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+.weather-forecast-heading {
+  margin: 22px 0 12px;
+}
+.weather-forecast {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 9px;
+}
+.weather-day {
+  display: grid;
+  min-width: 0;
+  padding: 12px;
+  gap: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+.weather-day > span {
+  font-size: 1.55rem;
+}
+.weather-day small {
+  color: var(--text-muted);
+}
+.weather-alerts {
+  margin: 18px 0 0;
+  padding: 12px 14px 12px 30px;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--warning-text);
+  font-size: 0.78rem;
+}
+.weather-credit {
+  display: block;
+  margin-top: 16px;
+  color: var(--text-subtle);
+  font-size: 0.68rem;
+}
+.weather-credit a,
+.weather-details-link,
+.weather-message a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.weather-details-link {
+  display: inline-block;
+  margin-top: 14px;
+  font-size: 0.77rem;
+  font-weight: 700;
+}
+
+.record-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 15px;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.record-icon-image {
+  width: 34px;
+  height: 34px;
+}
+.animal-profile-avatar-image {
+  width: 66px;
+  height: 66px;
+}
+.badge-icon-image {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+.title-icon-image {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+}
+.button-icon-image {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.icon-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.icon-badge {
+  padding-block: 3px;
+}
+
+.record-actions,
+.form-actions,
+.user-actions,
+.lot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.record-actions {
+  margin-top: auto;
+  padding-top: 18px;
+}
+.record-actions button,
+.record-actions .button-link {
+  flex: 1;
+}
+
+.expense-value {
+  display: block;
+  margin: 12px 0;
+  color: var(--text);
+  font-size: 1.25rem;
+  letter-spacing: -0.025em;
+}
+
+.profit-summary-grid {
+  display: grid;
+  margin-bottom: 22px;
+  grid-template-columns: repeat(3, minmax(190px, 1fr));
+  gap: 14px;
+}
+
+.profit-summary-grid .stat-card {
+  min-height: 120px;
+}
+.profit-negative {
+  color: var(--danger) !important;
+}
+.revenue-observation-field,
+.revenue-form-actions {
+  grid-column: 1 / -1;
+}
+.revenue-form-actions {
+  justify-content: flex-end;
+}
+.revenue-form-actions button {
+  min-width: 160px;
+}
+.revenue-card .tag-badge {
+  align-self: flex-start;
+}
+
+@media (max-width: 760px) {
+  .profit-summary-grid {
+    grid-template-columns: 1fr;
+  }
+  .revenue-form-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .revenue-form-actions button {
+    width: 100%;
+  }
+}
+
+.empty-state {
+  display: grid;
+  min-height: 150px;
+  padding: 30px;
+  place-items: center;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  text-align: center;
+  background: var(--empty-surface);
+}
+
+.empty-state p {
+  margin: 0;
+}
+
+.stats-grid {
+  display: grid;
+  margin-bottom: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 14px;
+}
+
+.stat-card {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 142px;
+  padding: 19px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.dashboard-link-card {
+  color: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.dashboard-link-card:hover {
+  border-color: var(--border-hover);
+  box-shadow: var(--shadow);
+  transform: translateY(-1px);
+}
+
+.stat-card > div {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 5px;
+}
+.stat-card span:first-child {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.stat-card strong {
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 1.65rem;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+.stat-card small {
+  overflow-wrap: anywhere;
+  color: var(--text-subtle);
+  font-size: 0.67rem;
+}
+
+.stat-card-finance {
+  min-width: 0;
+}
+.stat-card-finance strong {
+  font-size: 1.25rem;
+}
+
+.panel-heading {
+  padding-bottom: 17px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lot-card.expanded {
+  grid-column: 1 / -1;
+}
+.lot-actions {
+  margin-top: auto;
+  padding-top: 16px;
+}
+.lot-actions button {
+  flex: 1 1 130px;
+}
+
+.lot-animals-manager {
+  margin-top: 20px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  text-align: left;
+  background: var(--surface-soft);
+}
+
+.lot-animal {
+  display: flex;
+  padding: 14px 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.lot-animal-details {
+  margin: 3px 0 0;
+}
+
+.lot-add-form {
+  display: grid;
+  margin-top: 22px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+.lot-add-form label {
+  grid-column: 1 / -1;
+}
+
+.user-form {
+  display: grid;
+  max-width: 720px;
+  margin: 0 0 28px;
+  padding: 23px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+}
+
+.admin-reauth {
+  max-width: 720px;
+  padding: 23px;
+  margin-bottom: 28px;
+}
+.admin-reauth form {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0 10px;
+}
+
+.user-form h2,
+.user-form .form-actions {
+  grid-column: 1 / -1;
+}
+.users-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+.users-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  text-align: left;
+}
+.users-table th,
+.users-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.79rem;
+}
+.users-table th {
+  color: var(--text-muted);
+  background: var(--surface-soft);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.users-table tbody tr:hover {
+  background: var(--row-hover);
+}

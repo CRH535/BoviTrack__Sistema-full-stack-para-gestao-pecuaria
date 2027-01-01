@@ -1,31 +1,6 @@
 const assert = require("assert/strict");
-const bcrypt = require("bcryptjs");
-const { app } = require("../server");
-const pool = require("./helpers/bancoFixture");
 const { dataHojeNoFuso } = require("../utils/validacoes");
-
-const sufixo = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-const emailA = `receitas-a-${sufixo}@bovitrack.local`;
-const emailB = `receitas-b-${sufixo}@bovitrack.local`;
-const senha = "ReceitasTeste#2026";
-let servidor;
-let baseUrl;
 let testesExecutados = 0;
-
-async function requisitar(rota, { metodo = "GET", token, corpo } = {}) {
-  const headers = {};
-  if (token) headers.authorization = `Bearer ${token}`;
-  if (corpo) headers["content-type"] = "application/json";
-  const resposta = await fetch(`${baseUrl}${rota}`, {
-    method: metodo,
-    headers,
-    body: corpo ? JSON.stringify(corpo) : undefined,
-  });
-  return {
-    status: resposta.status,
-    dados: await resposta.json().catch(() => null),
-  };
-}
 
 function confirmar(nome, condicao) {
   assert.ok(condicao, nome);
@@ -33,72 +8,16 @@ function confirmar(nome, condicao) {
   console.log(`OK ${nome}`);
 }
 
-async function login(email, senhaLogin) {
-  return requisitar("/auth/login", {
-    metodo: "POST",
-    corpo: { email, senha: senhaLogin },
-  });
-}
-
-async function limpar() {
-  const emails = [emailA, emailB];
-  await pool.query(
-    `DELETE FROM receitas WHERE propriedade_id IN (
-       SELECT p.id FROM propriedades p JOIN usuarios u ON u.id = p.usuario_id
-        WHERE u.email = ANY($1)
-     )`,
-    [emails],
-  ).catch(() => {});
-  await pool.query(
-    `DELETE FROM despesas WHERE propriedade_id IN (
-       SELECT p.id FROM propriedades p JOIN usuarios u ON u.id = p.usuario_id
-        WHERE u.email = ANY($1)
-     )`,
-    [emails],
-  ).catch(() => {});
-  await pool.query(
-    "DELETE FROM propriedades WHERE usuario_id IN (SELECT id FROM usuarios WHERE email = ANY($1))",
-    [emails],
-  ).catch(() => {});
-  await pool.query(
-    "DELETE FROM sessoes_refresh WHERE usuario_id IN (SELECT id FROM usuarios WHERE email = ANY($1))",
-    [emails],
-  ).catch(() => {});
-  await pool.query("DELETE FROM usuarios WHERE email = ANY($1)", [emails]).catch(() => {});
-}
-
-async function executar() {
-  if (process.env.ALLOW_TEST_DB_WRITES !== "true") {
-    throw new Error("Defina ALLOW_TEST_DB_WRITES=true somente em um banco isolado de teste");
-  }
-  if (!process.env.TEST_ADMIN_EMAIL || !process.env.TEST_ADMIN_SENHA) {
-    throw new Error("Informe TEST_ADMIN_EMAIL e TEST_ADMIN_SENHA");
-  }
-
-  await limpar();
-  const hash = await bcrypt.hash(senha, 12);
-  await pool.query(
-    `INSERT INTO usuarios (nome, email, senha, perfil, ativo)
-     VALUES ('Receitas A', $1, $3, 'usuario', TRUE),
-            ('Receitas B', $2, $3, 'usuario', TRUE)`,
-    [emailA, emailB, hash],
-  );
-
-  // Fixtures desta suíte de negócio não cobrem cadastro; verificação tem suíte própria.
-  await pool.query('UPDATE usuarios SET email_verificado=TRUE,email_verificado_em=CURRENT_TIMESTAMP WHERE email=ANY($1)', [[emailA, emailB]]);
-  servidor = app.listen(0);
-  await new Promise((resolve) => servidor.once("listening", resolve));
-  baseUrl = `http://127.0.0.1:${servidor.address().port}`;
-
-  const [loginA, loginB, loginAdmin] = await Promise.all([
-    login(emailA, senha),
-    login(emailB, senha),
-    login(process.env.TEST_ADMIN_EMAIL, process.env.TEST_ADMIN_SENHA),
+module.exports = async function executar({ requisitar, criarIdentidade }) {
+  const [identidadeA, identidadeB, identidadeAdmin] = await Promise.all([
+    criarIdentidade("Receitas A"),
+    criarIdentidade("Receitas B"),
+    criarIdentidade("Receitas Admin", { admin: true }),
   ]);
-  confirmar("logins de teste funcionam", [loginA, loginB, loginAdmin].every((r) => r.status === 200));
-  const tokenA = loginA.dados.token;
-  const tokenB = loginB.dados.token;
-  const tokenAdmin = loginAdmin.dados.token;
+  const tokenA = identidadeA.token;
+  const tokenB = identidadeB.token;
+  const tokenAdmin = identidadeAdmin.token;
+  confirmar("logins de teste funcionam", [identidadeA, identidadeB, identidadeAdmin].every((r) => r.token));
 
   const propriedadeA = await requisitar("/propriedades", {
     metodo: "POST",
@@ -189,16 +108,7 @@ async function executar() {
 
   const dashboardA = await requisitar("/dashboard", { token: tokenA });
   confirmar("dashboard inclui receitas e lucro isolados", dashboardA.status === 200 && dashboardA.dados.resumo.total_receitas === 120 && dashboardA.dados.resumo.lucro_liquido === 80);
-}
+  return { verificacoes: testesExecutados };
+};
 
-executar()
-  .then(() => console.log(`Testes de receitas concluídos: ${testesExecutados}`))
-  .catch((erro) => {
-    console.error(`Falha nos testes de receitas: ${erro.stack || erro.message}`);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await limpar();
-    if (servidor) await new Promise((resolve) => servidor.close(resolve));
-    await pool.end();
-  });
+if (require.main === module) require("./helpers/executar-caso-backend")("receitas");

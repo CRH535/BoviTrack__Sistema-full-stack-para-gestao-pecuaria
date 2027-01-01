@@ -1,4 +1,6 @@
 import Button from "./ui/Button";
+import useConfirmacaoEvento from "../hooks/useConfirmacaoEvento";
+import ConfirmacaoEvento from "./ConfirmacaoEvento";
 import { useEffect, useMemo, useState } from "react";
 import api from "../services/api";
 import useFocoFormulario from "../hooks/useFocoFormulario";
@@ -41,6 +43,8 @@ function ControleDesmama({ animal, onPesagemCriada }) {
     setLotes(lotesResposta.data.filter((lote) => Number(lote.propriedade_id) === Number(animal.propriedade_id)));
     setMaes(animaisResposta.data.filter((item) => item.sexo === "F" && item.id !== animal.id && Number(item.propriedade_id) === Number(animal.propriedade_id)));
   }
+
+  const { enviar, dialogo } = useConfirmacaoEvento(carregar);
 
   useEffect(() => {
     let ativo = true;
@@ -109,9 +113,10 @@ function ControleDesmama({ animal, onPesagemCriada }) {
     evento.preventDefault(); if (processando) return; setProcessando(true); setErro("");
     try {
       const temporaria = conclusao.tipo_desmama === "TEMPORARIA";
-      await api.post(`/desmamas/${conclusao.id}/concluir`, temporaria
+      const corpo = temporaria
         ? { data_fim: dadosConclusao.data_fim, lote_destino_id: dadosConclusao.lote_destino_id ? Number(dadosConclusao.lote_destino_id) : null, observacao: dadosConclusao.observacao.trim() || null }
-        : { data_desmama: dadosConclusao.data_desmama, peso_kg: Number(dadosConclusao.peso_kg), metodo: dadosConclusao.metodo || null, lote_destino_id: dadosConclusao.lote_destino_id ? Number(dadosConclusao.lote_destino_id) : null, observacao: dadosConclusao.observacao.trim() || null });
+        : { data_desmama: dadosConclusao.data_desmama, peso_kg: Number(dadosConclusao.peso_kg), metodo: dadosConclusao.metodo || null, lote_destino_id: dadosConclusao.lote_destino_id ? Number(dadosConclusao.lote_destino_id) : null, observacao: dadosConclusao.observacao.trim() || null };
+      if (!await enviar(evento, config => api.post(`/desmamas/${conclusao.id}/concluir`, corpo, config))) return;
       setMensagem(temporaria ? "Período temporário concluído e mantido no histórico." : "Desmama concluída; peso e lote foram atualizados.");
       setConclusao(null); await carregar(); await onPesagemCriada?.();
     } catch (falha) { setErro(falha.response?.data?.mensagem || "Não foi possível concluir a desmama."); }
@@ -126,6 +131,7 @@ function ControleDesmama({ animal, onPesagemCriada }) {
 
   return (
     <section className="management-section weaning-section">
+      {dialogo && <ConfirmacaoEvento key={dialogo.aviso.confirmacao} {...dialogo} />}
       <div className="section-heading management-heading">
         <div><span className="eyebrow">Manejo do bezerro</span><h2>Controle de desmama</h2></div>
         {!definitiva && <Button startIcon="desmama" disabled={processando || carregando} type="button" onClick={planejar}>{eventos.length ? "Novo planejamento" : "Planejar desmama"}</Button>}
@@ -154,7 +160,7 @@ function ControleDesmama({ animal, onPesagemCriada }) {
           <div><label htmlFor="controledesmama-campo-7">Status</label><select id="controledesmama-campo-7" value={dados.status} onChange={(e) => alterar("status", e.target.value)}><option value="PLANEJADA">Planejada</option><option value="EM_ANDAMENTO">Em andamento</option></select></div>
           <div><label htmlFor="controledesmama-campo-8">Suplementação</label><input id="controledesmama-campo-8" maxLength="500" value={dados.suplementacao} onChange={(e) => alterar("suplementacao", e.target.value)} /></div>
           <div className="management-wide-field"><label htmlFor="controledesmama-campo-9">Observações</label><textarea id="controledesmama-campo-9" maxLength="1000" value={dados.observacao} onChange={(e) => alterar("observacao", e.target.value)} /></div>
-          <div className="form-actions management-form-actions"><Button startIcon="salvar" loading={processando} disabled={processando || carregando} type="submit">{processando ? "Salvando..." : "Salvar planejamento"}</Button><Button startIcon="fechar" disabled={processando || carregando} className="button-secondary" type="button" onClick={() => setFormulario(false)}>Cancelar</Button></div>
+          <div className="form-actions management-form-actions"><Button startIcon="salvar" loading={processando && !dialogo} disabled={processando || carregando} type="submit">{processando && !dialogo ? "Salvando..." : "Salvar planejamento"}</Button><Button startIcon="fechar" disabled={processando || carregando} className="button-secondary" type="button" onClick={() => setFormulario(false)}>Cancelar</Button></div>
         </fieldset></form>
       )}
 
@@ -164,7 +170,7 @@ function ControleDesmama({ animal, onPesagemCriada }) {
           {conclusao.tipo_desmama === "TEMPORARIA" ? <div><label htmlFor="controledesmama-campo-10">Data de fim</label><input id="controledesmama-campo-10" required type="date" value={dadosConclusao.data_fim} onChange={(e) => alterarConclusao("data_fim", e.target.value)} /></div> : <><div><label htmlFor="controledesmama-campo-11">Data real da desmama</label><input id="controledesmama-campo-11" required type="date" value={dadosConclusao.data_desmama} onChange={(e) => alterarConclusao("data_desmama", e.target.value)} /></div><div><label htmlFor="controledesmama-campo-12">Peso na desmama (kg)</label><input id="controledesmama-campo-12" required min="0.01" max="99999999.99" step="0.01" type="number" value={dadosConclusao.peso_kg} onChange={(e) => alterarConclusao("peso_kg", e.target.value)} /></div><div><label htmlFor="controledesmama-campo-13">Método da pesagem</label><select id="controledesmama-campo-13" value={dadosConclusao.metodo} onChange={(e) => alterarConclusao("metodo", e.target.value)}><option value="BALANCA">Balança</option><option value="FITA">Fita de pesagem</option><option value="ESTIMATIVA">Estimativa</option><option value="OUTRO">Outro</option></select></div></>}
           <div><label htmlFor="controledesmama-campo-14">Lote de destino</label><select id="controledesmama-campo-14" value={dadosConclusao.lote_destino_id} onChange={(e) => alterarConclusao("lote_destino_id", e.target.value)}><option value="">Não informado</option>{lotes.map((lote) => <option key={lote.id} value={lote.id}>{lote.nome}</option>)}</select></div>
           <div className="management-wide-field"><label htmlFor="controledesmama-campo-15">Observações</label><textarea id="controledesmama-campo-15" value={dadosConclusao.observacao} onChange={(e) => alterarConclusao("observacao", e.target.value)} /></div>
-          <div className="form-actions management-form-actions"><Button startIcon="concluir" loading={processando} disabled={processando || carregando} type="submit">{processando ? "Concluindo..." : "Concluir"}</Button><Button startIcon="fechar" disabled={processando || carregando} className="button-secondary" type="button" onClick={() => setConclusao(null)}>Cancelar</Button></div>
+          <div className="form-actions management-form-actions"><Button startIcon="concluir" loading={processando && !dialogo} disabled={processando || carregando} type="submit">{processando && !dialogo ? "Concluindo..." : "Concluir"}</Button><Button startIcon="fechar" disabled={processando || carregando} className="button-secondary" type="button" onClick={() => setConclusao(null)}>Cancelar</Button></div>
         </fieldset></form>
       )}
 

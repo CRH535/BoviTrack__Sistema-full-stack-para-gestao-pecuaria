@@ -1,0 +1,33 @@
+.evento-manual {
+  width: min(570px, calc(100% - 24px));
+  max-width: none;
+  max-height: 92dvh;
+  margin: auto;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 0;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 80px #071e2140;
+  overflow-wrap: anywhere;
+}
+.evento-manual[open] { display: flex; flex-direction: column; }
+.evento-manual::backdrop { background: rgb(6 25 21 / 55%); }
+.evento-conteudo { padding: 24px; overflow: auto; }
+.evento-manual h2 { font-size: 1.35rem; line-height: 1.24; margin: 6px 0 14px; }
+.evento-manual p { font-size: .94rem; line-height: 1.45; margin: 6px 0; }
+.evento-manual .evento-animal { font-weight: 700; }
+.evento-manual table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; margin-top: 16px; }
+.evento-manual caption { text-align: left; font-weight: 600; padding-bottom: 8px; }
+.evento-manual :is(th, td) { white-space: normal; text-align: left; padding: 10px 8px; font-size: .88rem; border-bottom: 1px solid var(--border); }
+.evento-manual thead, .evento-manual .evento-diferente { background: var(--surface-soft); }
+.evento-manual .evento-diferente td { font-weight: 700; }
+.evento-manual footer { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; padding: 18px 24px; border-top: 1px solid var(--border); }
+.evento-manual footer p { flex-basis: 100%; margin: 0; }
+@media (max-width: 560px) {
+  .evento-conteudo, .evento-manual footer { padding: 16px; }
+  .evento-manual h2 { font-size: 1.18rem; }
+  .evento-manual :is(th, td) { padding: 9px 3px; font-size: .8rem; }
+  .evento-manual th:first-child { width: 27%; }
+  .evento-manual footer .ui-button { width: 100%; }
+}

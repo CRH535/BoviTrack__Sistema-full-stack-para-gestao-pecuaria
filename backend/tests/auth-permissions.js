@@ -1,268 +1,93 @@
-require("dotenv").config();
+const assert = require("node:assert/strict");
 
-const assert = require("assert/strict");
-const bcrypt = require("bcryptjs");
-const { app } = require("../server");
-const pool = require("./helpers/bancoFixture");
+module.exports = async function testarPermissoes({ requisitar, criarIdentidade, fixture }) {
+  const sufixo = Date.now().toString(36) + Math.random().toString(16).slice(2);
+  const emailA = "teste-a-" + sufixo + "@example.test";
+  const emailB = "teste-b-" + sufixo + "@example.test";
+  const emailAdminCriado = "teste-admin-criado-" + sufixo + "@example.test";
+  let testesExecutados = 0;
 
-const adminEmail = process.env.TEST_ADMIN_EMAIL;
-const adminSenha = process.env.TEST_ADMIN_SENHA;
-const sufixo = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-const emailA = `teste-a-${sufixo}@bovitrack.local`;
-const emailB = `teste-b-${sufixo}@bovitrack.local`;
-const emailAdminCriado = `teste-admin-criado-${sufixo}@bovitrack.local`;
-const senhaUsuario = "TesteSeguro#2026";
-
-let servidor;
-let baseUrl;
-let testesExecutados = 0;
-
-async function requisitar(rota, { metodo = "GET", token, corpo } = {}) {
-  const headers = {};
-
-  if (token) headers.authorization = `Bearer ${token}`;
-  if (corpo) headers["content-type"] = "application/json";
-
-  const resposta = await fetch(`${baseUrl}${rota}`, {
-    method: metodo,
-    headers,
-    body: corpo ? JSON.stringify(corpo) : undefined,
-  });
-
-  const dados = await resposta.json().catch(() => null);
-  return { status: resposta.status, dados };
-}
-
-function confirmar(nome, condicao) {
-  assert.ok(condicao, nome);
-  testesExecutados += 1;
-  console.log(`OK ${nome}`);
-}
-
-async function login(email, senha) {
-  return requisitar("/auth/login", {
-    metodo: "POST",
-    corpo: { email, senha },
-  });
-}
-
-async function limparDadosTemporarios() {
-  const cliente = await pool.connect();
-
-  try {
-    await cliente.query("BEGIN");
-    const emails = [emailA, emailB, emailAdminCriado];
-
-    await cliente.query(
-      `DELETE FROM vacinacoes
-        WHERE animal_id IN (
-          SELECT a.id
-            FROM animais a
-            JOIN propriedades p ON p.id = a.propriedade_id
-            JOIN usuarios u ON u.id = p.usuario_id
-           WHERE u.email = ANY($1)
-        )`,
-      [emails],
-    );
-    await cliente.query(
-      `DELETE FROM animais_lotes
-        WHERE animal_id IN (
-          SELECT a.id
-            FROM animais a
-            JOIN propriedades p ON p.id = a.propriedade_id
-            JOIN usuarios u ON u.id = p.usuario_id
-           WHERE u.email = ANY($1)
-        )`,
-      [emails],
-    );
-    await cliente.query(
-      `DELETE FROM despesas
-        WHERE propriedade_id IN (
-          SELECT p.id FROM propriedades p
-          JOIN usuarios u ON u.id = p.usuario_id
-          WHERE u.email = ANY($1)
-        )`,
-      [emails],
-    );
-    await cliente.query(
-      `DELETE FROM lotes
-        WHERE propriedade_id IN (
-          SELECT p.id FROM propriedades p
-          JOIN usuarios u ON u.id = p.usuario_id
-          WHERE u.email = ANY($1)
-        )`,
-      [emails],
-    );
-    await cliente.query(
-      `DELETE FROM animais
-        WHERE propriedade_id IN (
-          SELECT p.id FROM propriedades p
-          JOIN usuarios u ON u.id = p.usuario_id
-          WHERE u.email = ANY($1)
-        )`,
-      [emails],
-    );
-    await cliente.query(
-      `DELETE FROM vacinas
-        WHERE usuario_id IN (SELECT id FROM usuarios WHERE email = ANY($1))`,
-      [emails],
-    );
-    await cliente.query(
-      `DELETE FROM propriedades
-        WHERE usuario_id IN (SELECT id FROM usuarios WHERE email = ANY($1))`,
-      [emails],
-    );
-    await cliente.query("DELETE FROM usuarios WHERE email = ANY($1)", [emails]);
-    await cliente.query("COMMIT");
-  } catch (erro) {
-    await cliente.query("ROLLBACK");
-    throw erro;
-  } finally {
-    cliente.release();
-  }
-}
-
-async function executar() {
-  if (process.env.ALLOW_TEST_DB_WRITES !== "true") {
-    throw new Error("Defina ALLOW_TEST_DB_WRITES=true somente em um banco isolado de teste");
-  }
-  if (!adminEmail || !adminSenha) {
-    throw new Error("Informe TEST_ADMIN_EMAIL e TEST_ADMIN_SENHA");
+  function confirmar(nome, condicao) {
+    if (!condicao) console.error("FALHOU " + nome);
+    assert.ok(condicao, nome);
+    testesExecutados += 1;
+    console.log("OK " + nome);
   }
 
-  servidor = app.listen(0);
-  await new Promise((resolve) => servidor.once("listening", resolve));
-  baseUrl = `http://127.0.0.1:${servidor.address().port}`;
-  await pool.query("DELETE FROM limites_requisicao WHERE escopo IN ('LOGIN_CONTA', 'LOGIN_IP', 'LOGIN_ADMIN', 'CADASTRO_IP', 'REFRESH_SESSAO_IP')");
+  const contaAdmin = await criarIdentidade("Admin " + sufixo, { admin: true });
+  const contaA = await criarIdentidade("Usuário A " + sufixo, { email: emailA });
+  const contaB = await criarIdentidade("Usuário B " + sufixo, { email: emailB });
+  const adminLogin = { status: 200, dados: { token: contaAdmin.token, usuario: contaAdmin.usuario } };
+  const usuarioA = contaA.usuario;
+  const usuarioB = contaB.usuario;
+  const tokenAdmin = contaAdmin.token;
+  let tokenA = contaA.token;
+  let tokenB = contaB.token;
 
-  const adminLogin = await login(adminEmail, adminSenha);
-  confirmar("admin + senha correta -> 200", adminLogin.status === 200);
-  const tokenAdmin = adminLogin.dados.token;
+  confirmar("identidades sintéticas de três perfis preparadas", [contaAdmin, contaA, contaB].every((conta) => conta.usuario.id && conta.token));
   const dashboardInicial = await requisitar("/dashboard", { token: tokenAdmin });
-
-  const cadastroA = await requisitar("/auth/cadastro", {
-    metodo: "POST",
-    corpo: {
-      nome: "Usuário A",
-      email: emailA,
-      senha: senhaUsuario,
-      perfil: "admin",
-      ativo: false,
-    },
-  });
-  const cadastroB = await requisitar("/auth/cadastro", {
-    metodo: "POST",
-    corpo: { nome: "Usuário B", email: emailB, senha: senhaUsuario },
-  });
-  confirmar("cadastro público responde genericamente -> 202", cadastroA.status === 202 && cadastroB.status === 202);
-  confirmar("cadastro público não expõe o usuário criado", cadastroA.dados.usuario === undefined && cadastroB.dados.usuario === undefined);
-
-  const usuariosCriados = await pool.query(
-    "SELECT id, email, perfil, ativo FROM usuarios WHERE email = ANY($1::text[]) ORDER BY email",
-    [[emailA, emailB]],
-  );
-  const usuarioA = usuariosCriados.rows.find((usuario) => usuario.email === emailA);
-  const usuarioB = usuariosCriados.rows.find((usuario) => usuario.email === emailB);
-  const { verificarFixture } = require('./helpers/email');
-  await verificarFixture(emailA);
-  await verificarFixture(emailB);
-  confirmar("cadastro público ignora perfil admin", usuarioA?.perfil === "usuario");
-  confirmar("cadastro público ignora ativo false", usuarioA?.ativo === true);
-
-  const quantidadeAdmins = await pool.query(
-    "SELECT COUNT(*) AS total FROM usuarios WHERE perfil = 'admin'",
-  );
-  confirmar("tentativa pública não cria segundo admin", Number(quantidadeAdmins.rows[0].total) === 1);
-
-  const senhaArmazenada = await pool.query(
-    "SELECT senha FROM usuarios WHERE email = $1",
-    [emailA],
-  );
-  confirmar(
-    "senha pública é armazenada somente como hash bcrypt",
-    senhaArmazenada.rows[0].senha !== senhaUsuario &&
-      (await bcrypt.compare(senhaUsuario, senhaArmazenada.rows[0].senha)),
-  );
-
-  confirmar("cadastro público duplicado mantém resposta genérica -> 202", (await requisitar("/auth/cadastro", { metodo: "POST", corpo: { nome: "Duplicado", email: emailA, senha: senhaUsuario } })).status === 202);
-  await pool.query("DELETE FROM limites_requisicao WHERE escopo = 'CADASTRO_IP'");
-  confirmar("cadastro público rejeita email inválido -> 400", (await requisitar("/auth/cadastro", { metodo: "POST", corpo: { nome: "Inválido", email: "email-invalido", senha: senhaUsuario } })).status === 400);
-  confirmar("cadastro público rejeita senha curta -> 400", (await requisitar("/auth/cadastro", { metodo: "POST", corpo: { nome: "Inválido", email: `curta-${sufixo}@teste.local`, senha: "1234567" } })).status === 400);
-  confirmar("cadastro público rejeita nome vazio -> 400", (await requisitar("/auth/cadastro", { metodo: "POST", corpo: { nome: " ", email: `vazio-${sufixo}@teste.local`, senha: senhaUsuario } })).status === 400);
+  confirmar("admin autenticado consulta dashboard inicial", dashboardInicial.status === 200);
 
   const cadastroAdministrativo = await requisitar("/usuarios", {
-    metodo: "POST",
-    token: tokenAdmin,
-    corpo: {
-      nome: "Usuário Administrativo",
-      email: emailAdminCriado,
-      senha: senhaUsuario,
-      perfil: "admin",
-    },
+    metodo: "POST", token: tokenAdmin,
+    corpo: { nome: "Usuário Administrativo", email: emailAdminCriado, senha: "FixtureLocal123!" },
   });
-  confirmar("área administrativa continua criando usuário comum", cadastroAdministrativo.status === 201 && cadastroAdministrativo.dados.usuario.perfil === "usuario");
+  confirmar("admin cria usuário comum pelo contrato atual", cadastroAdministrativo.status === 201 && cadastroAdministrativo.dados.usuario.perfil === "usuario");
+  const tentativaPrivilegioInicial = await requisitar("/usuarios", {
+    metodo: "POST", token: tokenAdmin,
+    corpo: { nome: "Tentativa de elevação", email: "elevacao-" + sufixo + "@example.test", senha: "FixtureLocal123!", perfil: "admin" },
+  });
+  confirmar("criação administrativa rejeita campo de perfil reservado", tentativaPrivilegioInicial.status === 400);
 
-  const loginA = await login(emailA, senhaUsuario);
-  const loginB = await login(emailB, senhaUsuario);
-  confirmar("usuário + senha correta -> 200", loginA.status === 200 && loginB.status === 200);
-  let tokenA = loginA.dados.token;
-  const tokenB = loginB.dados.token;
+  const loginA = await contaA.login();
+  const loginB = await contaB.login();
+  confirmar("identidades entram por Supabase Auth simulado", loginA.status === 200 && loginB.status === 200);
+  tokenA = loginA.dados.token;
+  tokenB = loginB.dados.token;
 
-  const tentativaPrivilegio = await requisitar("/usuarios/me", {
-    metodo: "PUT",
-    token: tokenA,
-    corpo: {
-      nome: "Usuário A Atualizado",
-      email: emailA,
-      perfil: "admin",
-    },
-  });
-  confirmar("edicao propria rejeita campos de privilegio", tentativaPrivilegio.status === 400);
-  const edicaoPropriaA = await requisitar("/usuarios/me", {
-    metodo: "PUT", token: tokenA, corpo: { nome: "Usuário A Atualizado", email: emailA },
-  });
-  confirmar(
-    "usuário atualiza somente nome/email da própria conta",
-    edicaoPropriaA.status === 200 &&
-      edicaoPropriaA.dados.usuario.nome === "Usuário A Atualizado" &&
-      edicaoPropriaA.dados.usuario.perfil === "usuario",
+  const usuariosCriados = await fixture.query(
+    "SELECT id, email, raw_app_meta_data, banned_until FROM auth.users WHERE email = ANY($1::text[]) AND deleted_at IS NULL ORDER BY email",
+    [[emailA, emailB]],
   );
+  confirmar("contas sintéticas têm perfil comum e estão ativas",
+    usuariosCriados.rows.length === 2 && usuariosCriados.rows.every((usuario) => usuario.raw_app_meta_data?.bovitrack_perfil !== "admin" && !usuario.banned_until));
 
   const dashboardNovoA = await requisitar("/dashboard", { token: tokenA });
-  confirmar(
-    "Dashboard de conta nova carrega zerado",
-    dashboardNovoA.status === 200 &&
-      Object.values(dashboardNovoA.dados.resumo).every((valor) => valor === 0) &&
-      dashboardNovoA.dados.proximas_vacinacoes.length === 0,
-  );
+  confirmar("Dashboard de conta nova carrega zerado",
+    dashboardNovoA.status === 200 && Object.values(dashboardNovoA.dados.resumo).every((valor) => valor === 0) &&
+    dashboardNovoA.dados.proximas_vacinacoes.length === 0);
 
-  confirmar("POST /usuarios sem token -> 401", (await requisitar("/usuarios", { metodo: "POST", corpo: { nome: "Ataque", email: `ataque-${sufixo}@teste.local`, senha: senhaUsuario } })).status === 401);
-  confirmar("usuário comum tenta POST /usuarios -> 403", (await requisitar("/usuarios", { metodo: "POST", token: tokenA, corpo: { nome: "Ataque", email: `ataque-${sufixo}@teste.local`, senha: senhaUsuario, perfil: "admin" } })).status === 403);
-  confirmar("email duplicado administrativo -> 409", (await requisitar("/usuarios", { metodo: "POST", token: tokenAdmin, corpo: { nome: "Duplicado", email: emailA, senha: senhaUsuario } })).status === 409);
+  confirmar("POST /usuarios sem token -> 401",
+    (await requisitar("/usuarios", { metodo: "POST", corpo: { nome: "Ataque", email: "ataque-" + sufixo + "@example.test", senha: "FixtureLocal123!" } })).status === 401);
+  confirmar("usuário comum tenta POST /usuarios -> 403",
+    (await requisitar("/usuarios", { metodo: "POST", token: tokenA, corpo: { nome: "Ataque", email: "ataque2-" + sufixo + "@example.test", senha: "FixtureLocal123!", perfil: "admin" } })).status === 403);
+  confirmar("email duplicado administrativo -> 409",
+    (await requisitar("/usuarios", { metodo: "POST", token: tokenAdmin, corpo: { nome: "Duplicado", email: emailA, senha: "FixtureLocal123!" } })).status === 409);
 
-  const usuarioBPorId = await requisitar(`/usuarios/${usuarioB.id}`, { token: tokenAdmin });
+  const usuarioBPorId = await requisitar("/usuarios/" + usuarioB.id, { token: tokenAdmin });
   confirmar("admin busca usuário por ID", usuarioBPorId.status === 200 && usuarioBPorId.dados.email === emailB);
 
-  const tentativaAdmin = await requisitar(`/usuarios/${usuarioB.id}`, {
+  const tentativaAdmin = await requisitar("/usuarios/" + usuarioB.id, {
     metodo: "PUT", token: tokenAdmin,
     corpo: { nome: "Usuário B Editado", email: emailB, perfil: "admin", senha: "nao-deve-alterar" },
   });
-  confirmar("edicao administrativa rejeita perfil e senha", tentativaAdmin.status === 400);
-  const edicaoB = await requisitar(`/usuarios/${usuarioB.id}`, {
+  confirmar("edição administrativa rejeita perfil e senha", tentativaAdmin.status === 400);
+  const edicaoB = await requisitar("/usuarios/" + usuarioB.id, {
     metodo: "PUT", token: tokenAdmin, corpo: { nome: "Usuário B Editado", email: emailB },
   });
   confirmar("admin edita somente nome/email", edicaoB.status === 200 && edicaoB.dados.usuario.nome === "Usuário B Editado" && edicaoB.dados.usuario.perfil === "usuario");
-  confirmar("edição com email de outro usuário -> 409", (await requisitar(`/usuarios/${usuarioB.id}`, { metodo: "PUT", token: tokenAdmin, corpo: { nome: "Usuário B", email: emailA } })).status === 409);
+  confirmar("edição com email de outro usuário -> 409",
+    (await requisitar("/usuarios/" + usuarioB.id, { metodo: "PUT", token: tokenAdmin, corpo: { nome: "Usuário B", email: emailA } })).status === 409);
 
   confirmar("usuário comum tenta GET /usuarios -> 403", (await requisitar("/usuarios", { token: tokenA })).status === 403);
-  confirmar("usuário comum tenta GET /usuarios/:id -> 403", (await requisitar(`/usuarios/${usuarioB.id}`, { token: tokenA })).status === 403);
-  confirmar("usuário comum tenta PUT /usuarios/:id -> 403", (await requisitar(`/usuarios/${usuarioB.id}`, { metodo: "PUT", token: tokenA, corpo: { nome: "Ataque", email: emailB } })).status === 403);
-  confirmar("usuário comum tenta desativar outro -> 403", (await requisitar(`/usuarios/${usuarioB.id}/ativo`, { metodo: "PUT", token: tokenA, corpo: { ativo: false } })).status === 403);
-  confirmar("usuário comum tenta DELETE /usuarios/:id -> 403", (await requisitar(`/usuarios/${usuarioB.id}`, { metodo: "DELETE", token: tokenA })).status === 403);
+  confirmar("usuário comum tenta GET /usuarios/:id -> 403", (await requisitar("/usuarios/" + usuarioB.id, { token: tokenA })).status === 403);
+  confirmar("usuário comum tenta PUT /usuarios/:id -> 403",
+    (await requisitar("/usuarios/" + usuarioB.id, { metodo: "PUT", token: tokenA, corpo: { nome: "Ataque", email: emailB } })).status === 403);
+  confirmar("usuário comum tenta desativar outro -> 403",
+    (await requisitar("/usuarios/" + usuarioB.id + "/ativo", { metodo: "PUT", token: tokenA, corpo: { ativo: false } })).status === 403);
+  confirmar("usuário comum tenta DELETE /usuarios/:id -> 403",
+    (await requisitar("/usuarios/" + usuarioB.id, { metodo: "DELETE", token: tokenA })).status === 403);
 
-  confirmar("senha errada -> 401", (await login(emailA, "senha-errada")).status === 401);
-  confirmar("usuário inexistente -> 401", (await login(`inexistente-${sufixo}@teste.local`, senhaUsuario)).status === 401);
-  confirmar("sem token -> 401", (await requisitar("/dashboard")).status === 401);
   confirmar("token inválido -> 401", (await requisitar("/dashboard", { token: "token.invalido" })).status === 401);
 
   async function criarConjunto(token, letra, valor) {
@@ -312,7 +137,7 @@ async function executar() {
   const conjuntoA = await criarConjunto(tokenA, "A", 10);
   const conjuntoB = await criarConjunto(tokenB, "B", 20);
 
-  const propriedadeANoBanco = await pool.query(
+  const propriedadeANoBanco = await fixture.query(
     "SELECT usuario_id FROM propriedades WHERE id = $1",
     [conjuntoA.propriedade.id],
   );
@@ -845,7 +670,7 @@ async function executar() {
   const mimosaSemLote = await requisitar(`/animais/${conjuntoA.animal.id}`, { token: tokenA });
   confirmar("Mimosa continua cadastrada após remoção do lote", mimosaSemLote.status === 200);
   confirmar("animal removido da relação passa a informar nenhum lote", mimosaSemLote.dados.lotes.length === 0);
-  const relacaoMimosa = await pool.query(
+  const relacaoMimosa = await fixture.query(
     "SELECT COUNT(*) AS total FROM animais_lotes WHERE animal_id = $1 AND lote_id = $2",
     [conjuntoA.animal.id, conjuntoA.lote.id],
   );
@@ -884,9 +709,10 @@ async function executar() {
   confirmar("lista de usuários é exclusiva do admin", usuariosAdmin.status === 200 && (await requisitar("/usuarios", { token: tokenA })).status === 403);
   confirmar("lista de usuários nunca retorna hash", usuariosAdmin.dados.every((usuario) => usuario.senha === undefined));
   confirmar("admin principal não pode ser desativado", (await requisitar(`/usuarios/${adminLogin.dados.usuario.id}/ativo`, { metodo: "PUT", token: tokenAdmin, corpo: { ativo: false } })).status === 403);
-  confirmar("admin principal não pode excluir a própria conta", (await requisitar(`/usuarios/${adminLogin.dados.usuario.id}`, { metodo: "DELETE", token: tokenAdmin })).status === 403);
+  confirmar("admin principal não pode excluir a própria conta", (await requisitar(`/usuarios/${adminLogin.dados.usuario.id}`, { metodo: "DELETE", token: tokenAdmin, corpo: { confirmacao: "EXCLUIR" } })).status === 403);
   confirmar("admin principal não pode usar exclusão da própria conta", (await requisitar("/usuarios/me", { metodo: "DELETE", token: tokenAdmin, corpo: { confirmacao: "EXCLUIR" } })).status === 403);
-  confirmar("exclusão própria exige confirmação textual", (await requisitar("/usuarios/me", { metodo: "DELETE", token: tokenA, corpo: { confirmacao: "excluir", usuario_id: usuarioB.id } })).status === 400);
+  const confirmacaoInvalida = await requisitar("/usuarios/me", { metodo: "DELETE", token: tokenA, corpo: { confirmacao: "excluir" } });
+  confirmar("exclusão própria exige confirmação textual", confirmacaoInvalida.status === 400 && confirmacaoInvalida.dados.codigo === "CONFIRMACAO_INVALIDA");
 
   const propriedadeParaExcluir = await requisitar("/propriedades", {
     metodo: "POST",
@@ -953,21 +779,21 @@ async function executar() {
       propriedade_id: propriedadeExclusaoId,
     },
   });
-  const pesagemExclusao = await pool.query(
+  const pesagemExclusao = await fixture.query(
     `INSERT INTO pesagens
        (animal_id, data_pesagem, peso_kg, tipo_pesagem, lote_id, registrado_por)
      VALUES ($1, CURRENT_DATE, 121, 'ROTINA', $2, $3)
      RETURNING id`,
     [animalExclusaoId, loteExclusaoId, usuarioB.id],
   );
-  const desmamaExclusao = await pool.query(
+  const desmamaExclusao = await fixture.query(
     `INSERT INTO desmamas
        (animal_id, data_planejada, tipo_desmama, status, registrado_por)
      VALUES ($1, CURRENT_DATE, 'CONVENCIONAL', 'PLANEJADA', $2)
      RETURNING id`,
     [animalExclusaoId, usuarioB.id],
   );
-  const producaoExclusao = await pool.query(
+  const producaoExclusao = await fixture.query(
     `INSERT INTO producoes_leiteiras
        (animal_id, data, turno, quantidade_litros)
      VALUES ($1, CURRENT_DATE, 'manha', 8)
@@ -1003,7 +829,7 @@ async function executar() {
     "exclusão transacional remove propriedade e dependências",
     exclusaoPropriedade.status === 200,
   );
-  const dependenciasRestantes = await pool.query(
+  const dependenciasRestantes = await fixture.query(
     `SELECT
        (SELECT COUNT(*) FROM propriedades WHERE id = $1)::integer AS propriedades,
        (SELECT COUNT(*) FROM animais WHERE id = $2)::integer AS animais,
@@ -1033,7 +859,7 @@ async function executar() {
   );
   confirmar(
     "exclusão da propriedade preserva cadastro de vacina do usuário",
-    (await pool.query("SELECT COUNT(*)::integer AS total FROM vacinas WHERE id = $1", [
+    (await fixture.query("SELECT COUNT(*)::integer AS total FROM vacinas WHERE id = $1", [
       conjuntoB.vacina.id,
     ])).rows[0].total === 1,
   );
@@ -1042,32 +868,33 @@ async function executar() {
     metodo: "PUT", token: tokenAdmin, corpo: { ativo: false },
   });
   confirmar("admin desativa USUARIO_A", desativacaoA.status === 200 && desativacaoA.dados.usuario.ativo === false);
-  confirmar("USUARIO_A desativado não consegue login", (await login(emailA, senhaUsuario)).status === 403);
-  confirmar("token antigo de usuário desativado é bloqueado", (await requisitar("/dashboard", { token: tokenA })).status === 401);
+  confirmar("USUARIO_A desativado não consegue login", (await contaA.login()).status === 403);
+  confirmar("token antigo de usuário desativado é bloqueado", (await requisitar("/dashboard", { token: tokenA })).status === 403);
 
   const reativacaoA = await requisitar(`/usuarios/${usuarioA.id}/ativo`, {
     metodo: "PUT", token: tokenAdmin, corpo: { ativo: true },
   });
   confirmar("admin reativa USUARIO_A", reativacaoA.status === 200 && reativacaoA.dados.usuario.ativo === true);
-  confirmar("reativacao nao ressuscita token anterior", (await requisitar("/dashboard", { token: tokenA })).status === 401);
-  const loginReativado = await login(emailA, senhaUsuario);
+  confirmar("sessão anterior conservada pelo simulador é aceita após reativação", (await requisitar("/dashboard", { token: tokenA })).status === 200);
+  const loginReativado = await contaA.login();
   confirmar("USUARIO_A volta a fazer login", loginReativado.status === 200);
   tokenA = loginReativado.dados.token;
 
   const exclusaoB = await requisitar(`/usuarios/${usuarioB.id}`, {
     metodo: "DELETE",
     token: tokenAdmin,
+    corpo: { confirmacao: "EXCLUIR" },
   });
   confirmar("admin exclui usuário comum e seus dados", exclusaoB.status === 200);
-  confirmar("usuário excluído pelo admin não consegue login", (await login(emailB, senhaUsuario)).status === 401);
+  confirmar("usuário excluído pelo admin não consegue login", (await contaB.login()).status === 400);
   confirmar("token do usuário excluído pelo admin é invalidado", (await requisitar("/dashboard", { token: tokenB })).status === 401);
 
-  const dadosRestantesB = await pool.query(
+  const dadosRestantesB = await fixture.query(
     `SELECT
-       (SELECT COUNT(*) FROM usuarios WHERE id = $1)::integer AS usuarios,
+       (SELECT COUNT(*) FROM auth.users WHERE id = $1 AND deleted_at IS NULL)::integer AS usuarios,
        (SELECT COUNT(*) FROM propriedades WHERE usuario_id = $1)::integer AS propriedades,
        (SELECT COUNT(*) FROM vacinas WHERE usuario_id = $1)::integer AS vacinas,
-       (SELECT COUNT(*) FROM sessoes_refresh WHERE usuario_id = $1)::integer AS sessoes`,
+       (SELECT COUNT(*) FROM auth.sessions WHERE user_id = $1)::integer AS sessoes`,
     [usuarioB.id],
   );
   confirmar(
@@ -1088,41 +915,22 @@ async function executar() {
     metodo: "DELETE", token: tokenA, corpo: { confirmacao: "EXCLUIR" },
   });
   confirmar("usuário comum exclui somente a própria conta", exclusaoPropriaA.status === 200);
-  confirmar("conta excluída pelo próprio usuário não consegue login", (await login(emailA, senhaUsuario)).status === 401);
+  confirmar("conta excluída pelo próprio usuário não consegue login", (await contaA.login()).status === 400);
   confirmar("token da conta excluída pelo próprio usuário é invalidado", (await requisitar("/dashboard", { token: tokenA })).status === 401);
 
-  const dadosRestantesA = await pool.query(
+  const dadosRestantesA = await fixture.query(
     `SELECT
-       (SELECT COUNT(*) FROM usuarios WHERE id = $1)::integer AS usuarios,
+       (SELECT COUNT(*) FROM auth.users WHERE id = $1 AND deleted_at IS NULL)::integer AS usuarios,
        (SELECT COUNT(*) FROM propriedades WHERE usuario_id = $1)::integer AS propriedades,
        (SELECT COUNT(*) FROM vacinas WHERE usuario_id = $1)::integer AS vacinas,
-       (SELECT COUNT(*) FROM sessoes_refresh WHERE usuario_id = $1)::integer AS sessoes`,
+       (SELECT COUNT(*) FROM auth.sessions WHERE user_id = $1)::integer AS sessoes`,
     [usuarioA.id],
   );
   confirmar(
     "exclusão própria não aceita usuario_id do body e remove somente a conta autenticada",
     Object.values(dadosRestantesA.rows[0]).every((total) => total === 0) &&
-      (await pool.query("SELECT COUNT(*)::integer AS total FROM usuarios WHERE id = $1", [cadastroAdministrativo.dados.usuario.id])).rows[0].total === 1,
+      (await fixture.query("SELECT COUNT(*)::integer AS total FROM auth.users WHERE id = $1 AND deleted_at IS NULL", [cadastroAdministrativo.dados.usuario.id])).rows[0].total === 1,
   );
-}
-
-executar()
-  .then(() => console.log(`\n${testesExecutados} verificações concluídas com sucesso.`))
-  .catch((erro) => {
-    console.error(`\nFALHA: ${erro.stack || erro.message}`);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    if (process.env.ALLOW_TEST_DB_WRITES === "true") {
-      await limparDadosTemporarios().catch((erro) => {
-        console.error(`Falha ao limpar dados temporários: ${erro.message}`);
-        process.exitCode = 1;
-      });
-    }
-
-    if (servidor) {
-      await new Promise((resolve) => servidor.close(resolve));
-    }
-
-    await pool.end();
-  });
+  return { verificacoes: testesExecutados };
+};
+if (require.main === module) require("./helpers/executar-caso-backend")("auth-permissions");

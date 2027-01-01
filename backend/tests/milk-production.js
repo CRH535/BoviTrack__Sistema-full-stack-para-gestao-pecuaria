@@ -1,44 +1,10 @@
-require("dotenv").config();
-
 const assert = require("assert/strict");
-const { app } = require("../server");
-const pool = require("./helpers/bancoFixture");
-
-const sufixo = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-const emailA = `leite-a-${sufixo}@bovitrack.local`;
-const emailB = `leite-b-${sufixo}@bovitrack.local`;
-const senha = "LeiteSeguro#2026";
-let servidor;
-let baseUrl;
 let verificacoes = 0;
 
 function confirmar(nome, condicao) {
   assert.ok(condicao, nome);
   verificacoes += 1;
   console.log(`OK ${nome}`);
-}
-
-async function requisitar(rota, { metodo = "GET", token, corpo } = {}) {
-  const headers = {};
-
-  if (token) headers.authorization = `Bearer ${token}`;
-  if (corpo) headers["content-type"] = "application/json";
-
-  const resposta = await fetch(`${baseUrl}${rota}`, {
-    method: metodo,
-    headers,
-    body: corpo ? JSON.stringify(corpo) : undefined,
-  });
-  const dados = await resposta.json().catch(() => null);
-
-  return { status: resposta.status, dados };
-}
-
-async function login(email, senhaRecebida) {
-  return requisitar("/auth/login", {
-    metodo: "POST",
-    corpo: { email, senha: senhaRecebida },
-  });
 }
 
 function dataNoFuso(timeZone) {
@@ -66,72 +32,16 @@ function somarDias(data, dias) {
   ].join("-");
 }
 
-async function limpar() {
-  const emails = [emailA, emailB];
-
-  await pool.query(
-    `DELETE FROM producoes_leiteiras
-      WHERE animal_id IN (
-        SELECT a.id
-          FROM animais a
-          JOIN propriedades p ON p.id = a.propriedade_id
-          JOIN usuarios u ON u.id = p.usuario_id
-         WHERE u.email = ANY($1)
-      )`,
-    [emails],
-  );
-  await pool.query(
-    `DELETE FROM animais
-      WHERE propriedade_id IN (
-        SELECT p.id
-          FROM propriedades p
-          JOIN usuarios u ON u.id = p.usuario_id
-         WHERE u.email = ANY($1)
-      )`,
-    [emails],
-  );
-  await pool.query(
-    "DELETE FROM propriedades WHERE usuario_id IN (SELECT id FROM usuarios WHERE email = ANY($1))",
-    [emails],
-  );
-  await pool.query("DELETE FROM usuarios WHERE email = ANY($1)", [emails]);
-}
-
-async function executar() {
-  if (process.env.ALLOW_TEST_DB_WRITES !== "true") {
-    throw new Error("Defina ALLOW_TEST_DB_WRITES=true somente em um banco isolado de teste");
-  }
-  await pool.query("DELETE FROM limites_requisicao WHERE escopo IN ('LOGIN_CONTA', 'LOGIN_IP', 'CADASTRO_IP')");
-  servidor = app.listen(0);
-  await new Promise((resolve) => servidor.once("listening", resolve));
-  baseUrl = `http://127.0.0.1:${servidor.address().port}`;
-
-  const admin = await login(
-    process.env.TEST_ADMIN_EMAIL,
-    process.env.TEST_ADMIN_SENHA,
-  );
-  confirmar("login administrativo", admin.status === 200);
-
-  const cadastroA = await requisitar("/auth/cadastro", {
-    metodo: "POST",
-    corpo: { nome: "Produtor Leite A", email: emailA, senha },
-  });
-  const cadastroB = await requisitar("/auth/cadastro", {
-    metodo: "POST",
-    corpo: { nome: "Produtor Leite B", email: emailB, senha },
-  });
-  confirmar("criação dos usuários de teste", cadastroA.status === 202 && cadastroB.status === 202);
-  const { verificarFixture } = require('./helpers/email');
-  await verificarFixture(emailA);
-  await verificarFixture(emailB);
-
-  const [sessaoA, sessaoB] = await Promise.all([
-    login(emailA, senha),
-    login(emailB, senha),
-  ]);
-  const tokenA = sessaoA.dados.token;
-  const tokenB = sessaoB.dados.token;
-  const tokenAdmin = admin.dados.token;
+module.exports = async function executar({ requisitar, criarIdentidade, fixture }) {
+  const identidades = [
+    await criarIdentidade("Produtor Leite A"),
+    await criarIdentidade("Produtor Leite B"),
+    await criarIdentidade("Admin Leite", { admin: true }),
+  ];
+  const [identidadeA, identidadeB, admin] = identidades;
+  const tokenA = identidadeA.token;
+  const tokenB = identidadeB.token;
+  const tokenAdmin = admin.token;
 
   const propriedadeA = await requisitar("/propriedades", {
     metodo: "POST",
@@ -155,7 +65,7 @@ async function executar() {
   });
   confirmar("animais leiteiros criados", animalA.status === 201 && animalB.status === 201);
 
-  const hoje = dataNoFuso(process.env.APP_TIMEZONE || "America/Sao_Paulo");
+  const hoje = dataNoFuso("America/Sao_Paulo");
   const ontem = somarDias(hoje, -1);
   const rotaA = `/animais/${animalA.dados.animal.id}/producoes-leiteiras`;
   const rotaB = `/animais/${animalB.dados.animal.id}/producoes-leiteiras`;
@@ -221,22 +131,9 @@ async function executar() {
     corpo: { data: hoje, turno: "manha", quantidade_litros: 3 },
   });
   await requisitar(`/animais/${animalTemporario.dados.animal.id}`, { metodo: "DELETE", token: tokenA });
-  const relacaoRemovida = await pool.query("SELECT 1 FROM producoes_leiteiras WHERE id = $1", [producaoTemporaria.dados.producao.id]);
+  const relacaoRemovida = await fixture.query("SELECT 1 FROM producoes_leiteiras WHERE id = $1", [producaoTemporaria.dados.producao.id]);
   confirmar("excluir animal remove produções relacionadas por cascade", relacaoRemovida.rows.length === 0);
-}
+  return { verificacoes };
+};
 
-executar()
-  .then(() => console.log(`\n${verificacoes} verificações de controle leiteiro concluídas com sucesso.`))
-  .catch((erro) => {
-    console.error(`\nFALHA: ${erro.stack || erro.message}`);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await limpar().catch((erro) => {
-      console.error(`Falha ao limpar teste: ${erro.message}`);
-      process.exitCode = 1;
-    });
-
-    if (servidor) await new Promise((resolve) => servidor.close(resolve));
-    await pool.end();
-  });
+if (require.main === module) require("./helpers/executar-caso-backend")("milk-production");

@@ -1,4 +1,6 @@
 import useFocoFormulario from "../hooks/useFocoFormulario";
+import useConfirmacaoEvento from "../hooks/useConfirmacaoEvento";
+import ConfirmacaoEvento from "../components/ConfirmacaoEvento";
 import Button from "../components/ui/Button";
 import useMensagem from "../hooks/useMensagem";
 import ColecaoRegistros from "../components/ui/ColecaoRegistros";
@@ -82,6 +84,8 @@ function Vacinacoes() {
     [],
   );
 
+  const { enviar, dialogo } = useConfirmacaoEvento(recarregarVacinacoes);
+
   useEffect(() => {
     carregarVacinacoes();
     carregarAnimais();
@@ -111,13 +115,11 @@ function Vacinacoes() {
         observacao: observacao || null,
       };
 
-      if (editandoId) {
-        await api.put(`/vacinacoes/${editandoId}`, dados);
-        setMensagem("Vacinação atualizada com sucesso!");
-      } else {
-        await api.post("/vacinacoes", dados);
-        setMensagem("Vacinação cadastrada com sucesso!");
-      }
+      const salvo = await enviar(evento, config => editandoId
+        ? api.put(`/vacinacoes/${editandoId}`, dados, config)
+        : api.post("/vacinacoes", dados, config));
+      if (!salvo) return;
+      setMensagem(editandoId ? "Vacinação atualizada com sucesso!" : "Vacinação cadastrada com sucesso!");
 
       limparFormulario();
       recarregarVacinacoes();
@@ -181,6 +183,7 @@ function Vacinacoes() {
 
   return (
     <div className="page">
+      {dialogo && <ConfirmacaoEvento key={dialogo.aviso.confirmacao} {...dialogo} />}
       <header className="page-header" data-tour="vacinacoes">
         <div>
           <span className="eyebrow">Agenda sanitária</span>
@@ -190,7 +193,7 @@ function Vacinacoes() {
         <VoltarInicio />
       </header>
 
-      {processando && <p role="status">Salvando registros...</p>}
+      {processando && !dialogo && <p role="status">Salvando registros...</p>}
       {mensagem && !erroLista && (
         <p
           className={`notice${erroMensagem ? " notice-error" : ""}`}
@@ -289,7 +292,7 @@ function Vacinacoes() {
 
             <br />
 
-            <Button startIcon={editandoId ? "salvar" : "vacinacoes"} loading={processando} type="submit">
+            <Button startIcon={editandoId ? "salvar" : "vacinacoes"} loading={processando && !dialogo} type="submit">
               {editandoId ? "Salvar alterações" : "Registrar vacinação"}
             </Button>
 

@@ -1,93 +1,37 @@
+const { bloquearAnimais } = require("../services/bloqueiosRebanho");
 const express = require("express");
+const { contextoManual, ConflitoEvento, conferirEventoManual } = require("./contextoEventoManual");
 const { rotaComBanco } = require("../database/contextoRls");
-const { normalizarPaginacao, responderPagina, validarCamposPermitidos, converterId, normalizarDataCalendario, normalizarTextoOpcional } = require("../utils/validacoes");
+const { normalizarPaginacao, responderPagina } = require("../utils/validacoes");
+const { ErroCadastro } = require("../services/erroCadastro");
+const { criarVacinacao, validarVacinacao } = require("../services/criarVacinacao");
 const { validarParametroId } = require("../middleware/validacao");
 const { registrarErro } = require("../utils/log");
 
 const router = express.Router();
 router.param("id", validarParametroId);
 
-function normalizarDadosVacinacao(dados) {
-  const animalId = converterId(dados.animal_id);
-  const vacinaId = converterId(dados.vacina_id);
-  const aplicacao = normalizarDataCalendario(dados.data_aplicacao, "Data de aplicação");
-  const proxima = dados.proxima_dose !== undefined && dados.proxima_dose !== null && dados.proxima_dose !== ""
-    ? normalizarDataCalendario(dados.proxima_dose, "Próxima dose")
-    : { valor: null };
-  const observacao = normalizarTextoOpcional(dados.observacao, "Observação", 255);
-  const erro = (!animalId && "Animal inválido") || (!vacinaId && "Vacina inválida") ||
-    aplicacao.erro || proxima.erro || observacao.erro;
-  if (erro) return { erro };
-  return { valor: { animal_id: animalId, vacina_id: vacinaId, data_aplicacao: aplicacao.valor, proxima_dose: proxima.valor, observacao: observacao.valor } };
+function responderErroVacinacao(erro, req, responder, mensagem) {
+  if (erro instanceof ConflitoEvento) return responder(409, erro.corpo);
+  if (erro instanceof ErroCadastro) {
+    switch (erro.codigo) {
+      case "DADOS_INVALIDOS": return responder(400, { mensagem: erro.message });
+      case "VACINACAO_NAO_ENCONTRADA": return responder(404, { mensagem: "Vacinação não encontrada" });
+      case "ANIMAL_NAO_ENCONTRADO": return responder(404, { mensagem: "Animal não encontrado" });
+      case "VACINA_NAO_ENCONTRADA": return responder(404, { mensagem: "Vacina não encontrada" });
+      case "TITULARES_DIFERENTES": return responder(400, { mensagem: "Animal e vacina pertencem a usuários diferentes" });
+    }
+  }
+  registrarErro("vacinacoes_rota_erro", erro, req);
+  responder(500, { mensagem });
 }
 
 router.post("/vacinacoes", rotaComBanco(async (req, res, cliente, responder) => {
   try {
-    const campos = validarCamposPermitidos(req.body, ["animal_id", "vacina_id", "data_aplicacao", "proxima_dose", "observacao"]);
-    if (campos.erro) return responder(400, { mensagem: campos.erro });
-    const dados = normalizarDadosVacinacao(req.body);
-    if (dados.erro) return responder(400, { mensagem: dados.erro });
-    const { animal_id, vacina_id, data_aplicacao, proxima_dose, observacao } = dados.valor;
-
-    const animalExiste = await cliente.query(
-      `SELECT a.*, p.usuario_id
-         FROM animais a
-         JOIN propriedades p ON p.id = a.propriedade_id
-        WHERE a.id = $1
-          AND ($2 = 'admin' OR p.usuario_id = $3)`,
-      [animal_id, req.usuario.perfil, req.usuario.id],
-    );
-
-    if (animalExiste.rows.length === 0) {
-      return responder(404, {
-        mensagem: "Animal não encontrado",
-      });
-    }
-
-    const vacinaExiste = await cliente.query(
-      `SELECT id, usuario_id
-         FROM vacinas
-        WHERE id = $1
-          AND ($2 = 'admin' OR usuario_id = $3)`,
-      [vacina_id, req.usuario.perfil, req.usuario.id],
-    );
-
-    if (vacinaExiste.rows.length === 0) {
-      return responder(404, {
-        mensagem: "Vacina não encontrada",
-      });
-    }
-
-    if (animalExiste.rows[0].usuario_id !== vacinaExiste.rows[0].usuario_id) {
-      return responder(400, {
-        mensagem: "Animal e vacina pertencem a usuários diferentes",
-      });
-    }
-
-    const resultado = await cliente.query(
-      `INSERT INTO vacinacoes
-             (animal_id, vacina_id, data_aplicacao, proxima_dose, observacao)
-             VALUES ($1, $2, $3, $4, $5)
-             RETURNING *`,
-      [
-        animal_id,
-        vacina_id,
-        data_aplicacao,
-        proxima_dose,
-        observacao,
-      ],
-    );
-
-    responder(201, {
-      mensagem: "Vacinação registrada com sucesso!",
-      vacinacao: resultado.rows[0],
-    });
+    const { vacinacao } = await criarVacinacao(cliente, req.usuario, req.body, contextoManual(req, "criar"));
+    responder(201, { mensagem: "Vacinação registrada com sucesso!", vacinacao });
   } catch (erro) {
-    registrarErro("vacinacoes_rota_erro", erro, req);
-
-    responder(500, {
-      mensagem: "Erro ao registrar vacinação",
-    });
+    responderErroVacinacao(erro, req, responder, "Erro ao registrar vacinação");
   }
 }));
 
@@ -244,59 +188,34 @@ router.get("/vacinacoes/:id", rotaComBanco(async (req, res, cliente, responder) 
   }
 }));
 
+async function localizarVacinacao(cliente, ator, id, origem) {
+  const { rows: [atual] } = await cliente.query(
+    `SELECT vc.id, vc.animal_id, vc.vacina_id, a.propriedade_id, vc.data_aplicacao,
+            vc.xmin::text AS versao FROM vacinacoes vc
+       JOIN animais a ON a.id = vc.animal_id
+       JOIN propriedades p ON p.id = a.propriedade_id
+       JOIN vacinas v ON v.id = vc.vacina_id
+      WHERE vc.id = $1 AND ($2 = 'admin' OR (p.usuario_id = $3 AND v.usuario_id = $3))
+      ${origem ? "FOR UPDATE OF vc" : ""}`,
+    [id, ator.perfil, ator.id]);
+  if (!atual || (origem && (atual.animal_id !== origem.animal_id ||
+      atual.vacina_id !== origem.vacina_id || atual.propriedade_id !== origem.propriedade_id))) return null;
+  return atual;
+}
+
 router.put("/vacinacoes/:id", rotaComBanco(async (req, res, cliente, responder) => {
   try {
-    const atual = await cliente.query(
-      `SELECT vc.id FROM vacinacoes vc
-        JOIN animais a ON a.id = vc.animal_id
-        JOIN propriedades p ON p.id = a.propriedade_id
-        JOIN vacinas v ON v.id = vc.vacina_id
-       WHERE vc.id = $1 AND ($2 = 'admin' OR (p.usuario_id = $3 AND v.usuario_id = $3))`,
-      [req.params.id, req.usuario.perfil, req.usuario.id],
-    );
-    if (!atual.rows[0]) return responder(404, { mensagem: "Vacinação não encontrada" });
-    const campos = validarCamposPermitidos(req.body, ["animal_id", "vacina_id", "data_aplicacao", "proxima_dose", "observacao"]);
-    if (campos.erro) return responder(400, { mensagem: campos.erro });
     const { id } = req.params;
-
-    const dados = normalizarDadosVacinacao(req.body);
-    if (dados.erro) return responder(400, { mensagem: dados.erro });
-    const { animal_id, vacina_id, data_aplicacao, proxima_dose, observacao } = dados.valor;
-
-    const animalExiste = await cliente.query(
-      `SELECT a.*, p.usuario_id
-         FROM animais a
-         JOIN propriedades p ON p.id = a.propriedade_id
-        WHERE a.id = $1
-          AND ($2 = 'admin' OR p.usuario_id = $3)`,
-      [animal_id, req.usuario.perfil, req.usuario.id],
-    );
-
-    if (animalExiste.rows.length === 0) {
-      return responder(404, {
-        mensagem: "Animal não encontrado",
-      });
+    const origem = await localizarVacinacao(cliente, req.usuario, id);
+    if (!origem) return responder(404, { mensagem: "Vacinação não encontrada" });
+    const { dados, animal, vacina } =
+      await validarVacinacao(cliente, req.usuario, req.body, origem.animal_id);
+    const atual = await localizarVacinacao(cliente, req.usuario, id, origem);
+    if (!atual) {
+      return responder(404, { mensagem: "Vacinação não encontrada" });
     }
-
-    const vacinaExiste = await cliente.query(
-      `SELECT id, usuario_id
-         FROM vacinas
-        WHERE id = $1
-          AND ($2 = 'admin' OR usuario_id = $3)`,
-      [vacina_id, req.usuario.perfil, req.usuario.id],
-    );
-
-    if (vacinaExiste.rows.length === 0) {
-      return responder(404, {
-        mensagem: "Vacina não encontrada",
-      });
-    }
-
-    if (animalExiste.rows[0].usuario_id !== vacinaExiste.rows[0].usuario_id) {
-      return responder(400, {
-        mensagem: "Animal e vacina pertencem a usuários diferentes",
-      });
-    }
+    await conferirEventoManual(cliente, req.usuario, contextoManual(req, "editar"), animal, dados, atual, vacina);
+    const { animal_id, vacina_id, data_aplicacao, proxima_dose, observacao } = dados;
 
     const resultado = await cliente.query(
       `UPDATE vacinacoes
@@ -341,11 +260,7 @@ router.put("/vacinacoes/:id", rotaComBanco(async (req, res, cliente, responder) 
       vacinacao: resultado.rows[0],
     });
   } catch (erro) {
-    registrarErro("vacinacoes_rota_erro", erro, req);
-
-    responder(500, {
-      mensagem: "Erro ao atualizar vacinação",
-    });
+    responderErroVacinacao(erro, req, responder, "Erro ao atualizar vacinação");
   }
 }));
 
@@ -353,6 +268,11 @@ router.delete("/vacinacoes/:id", rotaComBanco(async (req, res, cliente, responde
   try {
     const { id } = req.params;
 
+    const origem = await localizarVacinacao(cliente, req.usuario, id);
+    if (!origem || !(await bloquearAnimais(cliente, req.usuario, [origem.animal_id])).length ||
+        !await localizarVacinacao(cliente, req.usuario, id, origem)) {
+      return responder(404, { mensagem: "Vacinação não encontrada" });
+    }
     const resultado = await cliente.query(
       `DELETE FROM vacinacoes vc
              USING animais a, propriedades p

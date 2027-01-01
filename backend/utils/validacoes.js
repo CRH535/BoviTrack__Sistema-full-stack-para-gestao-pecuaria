@@ -256,42 +256,33 @@ function normalizarTextoOpcional(valor, campo, limite) {
   return { valor: texto || null };
 }
 
-function normalizarPesagem(dados) {
+function normalizarPesagem(dados, { detalhar = false } = {}) {
   const campos = validarCamposPermitidos(dados, ["data_pesagem", "peso_kg", "tipo_pesagem", "metodo", "lote_id", "observacao"]);
   if (campos.erro) return campos;
   const data = normalizarDataCalendario(dados.data_pesagem, "Data da pesagem");
-  const pesoValidado = normalizarNumeroFinito(dados.peso_kg, "Peso", { minimo: 0.01, maximo: 99999999.99 });
-  if (pesoValidado.erro) return pesoValidado;
-  const peso = pesoValidado.valor;
-  const tipo = typeof dados.tipo_pesagem === "string"
-    ? dados.tipo_pesagem.trim().toUpperCase()
-    : "";
-  if (dados.metodo !== undefined && dados.metodo !== null && typeof dados.metodo !== "string") return { erro: "Metodo invalido" };
-  const metodo = dados.metodo?.trim().toUpperCase() || null;
-  const loteId = dados.lote_id === undefined || dados.lote_id === null || dados.lote_id === ""
-    ? null
-    : converterId(dados.lote_id);
+  const peso = normalizarNumeroFinito(dados.peso_kg, "Peso", { minimo: 0.01, maximo: 99999999.99 });
+  const tipo = typeof dados.tipo_pesagem === "string" ? dados.tipo_pesagem.trim().toUpperCase() : "";
+  const metodo = typeof dados.metodo === "string" ? dados.metodo.trim().toUpperCase() || null : null;
+  const loteId = idOpcionalInformado(dados.lote_id) ? converterId(dados.lote_id) : null;
   const observacao = normalizarTextoOpcional(dados.observacao, "ObservaÃ§Ã£o", 500);
 
-  if (data.erro) return data;
-  if (!Number.isFinite(peso) || peso <= 0 || peso > 99999999.99) {
-    return { erro: "O peso deve ser um nÃºmero maior que zero e dentro do limite permitido" };
-  }
-  if (!TIPOS_PESAGEM.has(tipo)) return { erro: "Tipo de pesagem invÃ¡lido" };
-  if (metodo && !METODOS_PESAGEM.has(metodo)) return { erro: "MÃ©todo de pesagem invÃ¡lido" };
-  if (idOpcionalInformado(dados.lote_id) && !loteId) return { erro: "Lote invÃ¡lido" };
-  if (observacao.erro) return observacao;
+  // Manter a precedência e as mensagens originais das rotas individuais.
+  const erros = {};
+  if (peso.erro) erros.peso_kg = peso.erro;
+  if (dados.metodo != null && typeof dados.metodo !== "string") erros.metodo = "Metodo invalido";
+  if (data.erro) erros.data_pesagem = data.erro;
+  if (!TIPOS_PESAGEM.has(tipo)) erros.tipo_pesagem = "Tipo de pesagem invÃ¡lido";
+  if (metodo && !METODOS_PESAGEM.has(metodo)) erros.metodo = "MÃ©todo de pesagem invÃ¡lido";
+  if (idOpcionalInformado(dados.lote_id) && !loteId) erros.lote_id = "Lote invÃ¡lido";
+  if (observacao.erro) erros.observacao = observacao.erro;
 
-  return {
-    valor: {
-      dataPesagem: data.valor,
-      pesoKg: peso,
-      tipoPesagem: tipo,
-      metodo,
-      loteId,
-      observacao: observacao.valor,
-    },
+  const erro = Object.values(erros)[0];
+  if (erro && !detalhar) return { erro };
+  const valor = {
+    dataPesagem: data.valor, pesoKg: peso.valor, tipoPesagem: tipo,
+    metodo, loteId, observacao: observacao.valor,
   };
+  return detalhar ? { valor, erros } : { valor };
 }
 
 function normalizarDesmama(dados, { permitirConclusao = false } = {}) {

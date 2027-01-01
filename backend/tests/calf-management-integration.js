@@ -1,14 +1,4 @@
-require("dotenv").config();
-
 const assert = require("node:assert/strict");
-const { app } = require("../server");
-const pool = require("./helpers/bancoFixture");
-
-const sufixo = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-const emails = [`bezerros-a-${sufixo}@bovitrack.local`, `bezerros-b-${sufixo}@bovitrack.local`];
-const senha = "BezerrosSeguro#2026";
-let servidor;
-let baseUrl;
 let verificacoes = 0;
 
 function confirmar(nome, condicao) {
@@ -17,38 +7,12 @@ function confirmar(nome, condicao) {
   console.log(`OK ${nome}`);
 }
 
-async function requisitar(rota, { metodo = "GET", token, corpo } = {}) {
-  const headers = {};
-  if (token) headers.authorization = `Bearer ${token}`;
-  if (corpo) headers["content-type"] = "application/json";
-  const resposta = await fetch(`${baseUrl}${rota}`, { method: metodo, headers, body: corpo ? JSON.stringify(corpo) : undefined });
-  return { status: resposta.status, dados: await resposta.json().catch(() => null) };
-}
-
-async function limpar() {
-  await pool.query(`DELETE FROM animais_lotes WHERE animal_id IN (SELECT a.id FROM animais a JOIN propriedades p ON p.id=a.propriedade_id JOIN usuarios u ON u.id=p.usuario_id WHERE u.email=ANY($1))`, [emails]);
-  await pool.query(`DELETE FROM animais WHERE propriedade_id IN (SELECT p.id FROM propriedades p JOIN usuarios u ON u.id=p.usuario_id WHERE u.email=ANY($1))`, [emails]);
-  await pool.query(`DELETE FROM lotes WHERE propriedade_id IN (SELECT p.id FROM propriedades p JOIN usuarios u ON u.id=p.usuario_id WHERE u.email=ANY($1))`, [emails]);
-  await pool.query("DELETE FROM propriedades WHERE usuario_id IN (SELECT id FROM usuarios WHERE email=ANY($1))", [emails]);
-  await pool.query("DELETE FROM usuarios WHERE email=ANY($1)", [emails]);
-}
-
-async function executar() {
-  if (process.env.ALLOW_TEST_DB_WRITES !== "true") {
-    throw new Error("Defina ALLOW_TEST_DB_WRITES=true somente em um banco isolado de teste");
-  }
-  await pool.query("DELETE FROM limites_requisicao WHERE escopo IN ('LOGIN_CONTA', 'LOGIN_IP', 'CADASTRO_IP')");
-  servidor = app.listen(0);
-  await new Promise((resolve) => servidor.once("listening", resolve));
-  baseUrl = `http://127.0.0.1:${servidor.address().port}`;
-
-  for (const [indice, email] of emails.entries()) {
-    const cadastro = await requisitar("/auth/cadastro", { metodo: "POST", corpo: { nome: `Produtor Bezerros ${indice + 1}`, email, senha } });
-    confirmar(`cadastro do produtor ${indice + 1}`, cadastro.status === 202);
-    await require('./helpers/email').verificarFixture(email);
-  }
-  const sessoes = await Promise.all(emails.map((email) => requisitar("/auth/login", { metodo: "POST", corpo: { email, senha } })));
-  const [tokenA, tokenB] = sessoes.map((item) => item.dados.token);
+module.exports = async function executar({ requisitar, criarIdentidade, fixture }) {
+  const identidades = await Promise.all([
+    criarIdentidade("Produtor Bezerros A"),
+    criarIdentidade("Produtor Bezerros B"),
+  ]);
+  const [tokenA, tokenB] = identidades.map((item) => item.token);
   const propriedades = await Promise.all([
     requisitar("/propriedades", { metodo: "POST", token: tokenA, corpo: { nome: "Fazenda Bezerros A", cidade: "Teste", estado: "SP", area: 10 } }),
     requisitar("/propriedades", { metodo: "POST", token: tokenB, corpo: { nome: "Fazenda Bezerros B", cidade: "Teste", estado: "MG", area: 12 } }),
@@ -56,7 +20,7 @@ async function executar() {
   const [propriedadeA, propriedadeB] = propriedades.map((item) => item.dados.propriedade.id);
   const maeA = await requisitar("/animais", { metodo: "POST", token: tokenA, corpo: { nome: "Mãe A", especie: "Bovino", sexo: "F", propriedade_id: propriedadeA } });
   const maeB = await requisitar("/animais", { metodo: "POST", token: tokenB, corpo: { nome: "Mãe B", especie: "Bovino", sexo: "F", propriedade_id: propriedadeB } });
-  const bezerroA = await requisitar("/animais", { metodo: "POST", token: tokenA, corpo: { nome: "Bezerro A", numero_brinco: `A-${sufixo}`, data_nascimento: "2026-01-01", especie: "Bovino", sexo: "M", propriedade_id: propriedadeA, mae_id: maeA.dados.animal.id } });
+  const bezerroA = await requisitar("/animais", { metodo: "POST", token: tokenA, corpo: { nome: "Bezerro A", numero_brinco: `A-${identidades[0].usuario.id}`, data_nascimento: "2026-01-01", especie: "Bovino", sexo: "M", propriedade_id: propriedadeA, mae_id: maeA.dados.animal.id } });
   const bezerroB = await requisitar("/animais", { metodo: "POST", token: tokenB, corpo: { nome: "Bezerro B", data_nascimento: "2026-01-01", especie: "Bovino", sexo: "M", propriedade_id: propriedadeB, mae_id: maeB.dados.animal.id } });
   confirmar("vínculo do bezerro com mãe da mesma propriedade", bezerroA.status === 201 && bezerroA.dados.animal.mae_id === maeA.dados.animal.id);
   confirmar("mãe de outra propriedade é bloqueada", (await requisitar("/animais", { metodo: "POST", token: tokenA, corpo: { nome: "Inválido", especie: "Bovino", sexo: "M", propriedade_id: propriedadeA, mae_id: maeB.dados.animal.id } })).status === 400);
@@ -84,7 +48,7 @@ async function executar() {
   confirmar("segunda conclusão não duplica a pesagem", (await requisitar(`/desmamas/${planejamento.dados.desmama.id}/concluir`, { metodo: "POST", token: tokenA, corpo: { data_desmama: "2026-07-30", peso_kg: 190 } })).status === 409);
   const historico = await requisitar(`/animais/${bezerroA.dados.animal.id}/desmamas`, { token: tokenA });
   confirmar("animal fica definitivamente desmamado", historico.dados.status_atual === "DESMAMADO" && historico.dados.eventos[0].idade_desmama_dias === 210);
-  const vinculo = await pool.query("SELECT 1 FROM animais_lotes WHERE animal_id=$1 AND lote_id=$2", [bezerroA.dados.animal.id, loteA.dados.lote.id]);
+  const vinculo = await fixture.query("SELECT 1 FROM animais_lotes WHERE animal_id=$1 AND lote_id=$2", [bezerroA.dados.animal.id, loteA.dados.lote.id]);
   confirmar("lote de destino é associado sem remover outros lotes", vinculo.rows.length === 1);
 
   const temporaria = await requisitar(`/animais/${bezerroB.dados.animal.id}/desmamas`, { metodo: "POST", token: tokenB, corpo: { data_planejada: "2026-06-01", data_inicio: "2026-06-01", data_fim: "2026-06-05", tipo_desmama: "TEMPORARIA", status: "EM_ANDAMENTO" } });
@@ -93,13 +57,7 @@ async function executar() {
   confirmar("desmama temporária conclui o período sem marcar definitivamente", fimTemporaria.status === 200 && historicoTemporario.dados.status_atual === "NAO_DESMAMADO");
   const definitivaPosterior = await requisitar(`/animais/${bezerroB.dados.animal.id}/desmamas`, { metodo: "POST", token: tokenB, corpo: { data_planejada: "2026-08-01", tipo_desmama: "CONVENCIONAL", status: "PLANEJADA" } });
   confirmar("desmama temporária permite planejamento definitivo futuro", definitivaPosterior.status === 201);
-}
+  return { verificacoes };
+};
 
-executar()
-  .then(() => console.log(`\n${verificacoes} verificações integradas de pesagens/desmamas concluídas com sucesso.`))
-  .catch((erro) => { console.error(`\nFALHA: ${erro.stack || erro.message}`); process.exitCode = 1; })
-  .finally(async () => {
-    await limpar().catch((erro) => { console.error(`Falha ao limpar teste: ${erro.message}`); process.exitCode = 1; });
-    if (servidor) await new Promise((resolve) => servidor.close(resolve));
-    await pool.end();
-  });
+if (require.main === module) require("./helpers/executar-caso-backend")("calf-management-integration");

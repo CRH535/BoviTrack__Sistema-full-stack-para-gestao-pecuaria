@@ -1,46 +1,14 @@
 const express = require("express");
 const { rotaComBanco } = require("../database/contextoRls");
-const {
-  converterId,
-  idOpcionalInformado,
-  normalizarDataNascimento,
-  normalizarNumeroBrinco,
-  normalizarPaginacao,
-  responderPagina,
-  validarCamposPermitidos,
-  normalizarTextoObrigatorio,
-  normalizarTextoOpcional,
-  normalizarNumeroFinito,
-} = require("../utils/validacoes")
+const { normalizarPaginacao, responderPagina } = require("../utils/validacoes");
+const { ErroCadastro } = require("../services/erroCadastro");
+const { criarAnimal, validarDadosAnimal, validarVinculosAnimal } = require("../services/criarAnimal");
 const { validarParametroId } = require("../middleware/validacao");
+const { temAcessoPropriedade } = require("../services/acessoAnimais");
 const { registrarErro } = require("../utils/log");
 
 const router = express.Router();
 router.param("id", validarParametroId);
-
-function normalizarDadosAnimal(dados) {
-  const nome = normalizarTextoObrigatorio(dados.nome, "Nome", 100);
-  const especie = normalizarTextoObrigatorio(dados.especie, "Espécie", 50);
-  const raca = normalizarTextoOpcional(dados.raca, "Raça", 50);
-  const numeroBrinco = normalizarNumeroBrinco(dados.numero_brinco);
-  const dataNascimento = normalizarDataNascimento(dados.data_nascimento);
-  const propriedadeId = converterId(dados.propriedade_id);
-  const maeId = idOpcionalInformado(dados.mae_id) ? converterId(dados.mae_id) : null;
-  const sexo = typeof dados.sexo === "string" ? dados.sexo.trim().toUpperCase() : "";
-  const peso = dados.peso === undefined || dados.peso === null || dados.peso === ""
-    ? { valor: null }
-    : normalizarNumeroFinito(dados.peso, "Peso", { minimo: 0, maximo: 1e6 });
-  const erro = nome.erro || especie.erro || raca.erro || numeroBrinco.erro ||
-    dataNascimento.erro || peso.erro || (!propriedadeId && "Propriedade inválida") ||
-    (idOpcionalInformado(dados.mae_id) && !maeId && "Mãe inválida") ||
-    (!["M", "F"].includes(sexo) && "Sexo deve ser M ou F");
-  if (erro) return { erro };
-  return { valor: {
-    nome: nome.valor, especie: especie.valor, raca: raca.valor,
-    numero_brinco: numeroBrinco.valor, data_nascimento: dataNascimento.valor,
-    propriedade_id: propriedadeId, mae_id: maeId, sexo, peso: peso.valor,
-  } };
-}
 
 router.get("/animais", rotaComBanco(async (req, res, cliente, responder) => {
   try {
@@ -158,15 +126,7 @@ router.get("/propriedades/:id/animais", rotaComBanco(async (req, res, cliente, r
     const { limite, offset } = paginacao.valor;
     const { id } = req.params;
 
-    const propriedadeExiste = await cliente.query(
-      `SELECT id
-         FROM propriedades
-        WHERE id = $1
-          AND ($2 = 'admin' OR usuario_id = $3)`,
-      [id, req.usuario.perfil, req.usuario.id],
-    );
-
-    if (propriedadeExiste.rows.length === 0) {
+    if (!(await temAcessoPropriedade(id, req.usuario, cliente))) {
       return responder(404, {
         mensagem: "Propriedade não encontrada",
       });
@@ -191,172 +151,43 @@ router.get("/propriedades/:id/animais", rotaComBanco(async (req, res, cliente, r
   }
 }));
 
+function responderErroAnimal(erro, req, responder, mensagem) {
+  if (erro instanceof ErroCadastro) {
+    switch (erro.codigo) {
+      case "DADOS_INVALIDOS": return responder(400, { mensagem: erro.message });
+      case "ANIMAL_NAO_ENCONTRADO": return responder(404, { mensagem: "Animal não encontrado" });
+      case "PROPRIEDADE_NAO_ENCONTRADA": return responder(404, { mensagem: "Propriedade não encontrada" });
+      case "PROPRIA_MAE": return responder(400, { mensagem: "Um animal não pode ser sua própria mãe" });
+      case "MAE_INCOMPATIVEL": return responder(400, { mensagem: "A mãe deve ser uma fêmea da mesma propriedade" });
+    }
+  }
+  if (erro.code === "23514" && ["animais_parentesco_consistente", "desmamas_referencias_consistentes"].includes(erro.constraint)) {
+    return responder(400, { mensagem: "O parentesco e o histórico de manejo devem permanecer compatíveis com o animal" });
+  }
+  if ((erro instanceof ErroCadastro && erro.codigo === "BRINCO_OCUPADO") ||
+      (erro.code === "23505" && erro.constraint === "animais_propriedade_numero_brinco_uidx")) {
+    return responder(409, { mensagem: "Ja existe um animal com este numero de brinco nesta propriedade" });
+  }
+  registrarErro("animais_rota_erro", erro, req);
+  responder(500, { mensagem });
+}
+
 router.post("/animais", rotaComBanco(async (req, res, cliente, responder) => {
   try {
-    const campos = validarCamposPermitidos(req.body, ["nome", "numero_brinco", "data_nascimento", "especie", "raca", "sexo", "peso", "propriedade_id", "mae_id"]);
-    if (campos.erro) return responder(400, { mensagem: campos.erro });
-    const dados = normalizarDadosAnimal(req.body);
-    if (dados.erro) return responder(400, { mensagem: dados.erro });
-    const { nome, numero_brinco, data_nascimento, especie, raca, sexo, peso, propriedade_id, mae_id: maeId } = dados.valor;
-    const numeroBrinco = { valor: numero_brinco };
-    const dataNascimento = { valor: data_nascimento };
-
-    const propriedadeExiste = await cliente.query(
-      `SELECT id, usuario_id
-         FROM propriedades
-        WHERE id = $1
-          AND ($2 = 'admin' OR usuario_id = $3)`,
-      [propriedade_id, req.usuario.perfil, req.usuario.id],
-    );
-
-    if (propriedadeExiste.rows.length === 0) {
-      return responder(404, {
-        mensagem: "Propriedade não encontrada",
-      });
-    }
-
-    if (maeId) {
-      const maeExiste = await cliente.query(
-        `SELECT id FROM animais
-          WHERE id = $1 AND propriedade_id = $2 AND sexo = 'F'`,
-        [maeId, propriedade_id],
-      );
-      if (!maeExiste.rows.length) {
-        return responder(400, { mensagem: "A mãe deve ser uma fêmea da mesma propriedade" });
-      }
-    }
-
-    if (numeroBrinco.valor) {
-      const brincoExistente = await cliente.query(
-        `SELECT 1
-           FROM animais
-          WHERE propriedade_id = $1
-            AND numero_brinco = $2`,
-        [propriedade_id, numeroBrinco.valor],
-      );
-
-      if (brincoExistente.rows.length > 0) {
-        return responder(409, {
-          mensagem:
-            "Ja existe um animal com este numero de brinco nesta propriedade",
-        });
-      }
-    }
-
-    const resultado = await cliente.query(
-      `INSERT INTO animais
-            (nome, numero_brinco, data_nascimento, especie, raca, sexo, peso, propriedade_id, mae_id)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-            RETURNING *`,
-      [
-        nome,
-        numeroBrinco.valor,
-        dataNascimento.valor,
-        especie,
-        raca,
-        sexo,
-        peso,
-        propriedade_id,
-        maeId,
-      ],
-    );
-
-    responder(201, {
-      mensagem: "Animal cadastrado com sucesso!",
-      animal: resultado.rows[0],
-    });
+    const { animal } = await criarAnimal(cliente, req.usuario, req.body);
+    responder(201, { mensagem: "Animal cadastrado com sucesso!", animal });
   } catch (erro) {
-    if (erro.code === "23514" && ["animais_parentesco_consistente", "desmamas_referencias_consistentes"].includes(erro.constraint)) {
-      return responder(400, { mensagem: "O parentesco e o histórico de manejo devem permanecer compatíveis com o animal" });
-    }
-    if (
-      erro.code === "23505" &&
-      erro.constraint === "animais_propriedade_numero_brinco_uidx"
-    ) {
-      return responder(409, {
-        mensagem:
-          "Ja existe um animal com este numero de brinco nesta propriedade",
-      });
-    }
-
-    registrarErro("animais_rota_erro", erro, req);
-
-    responder(500, {
-      mensagem: "Erro ao cadastrar animal",
-    });
+    responderErroAnimal(erro, req, responder, "Erro ao cadastrar animal");
   }
 }));
 
 router.put("/animais/:id", rotaComBanco(async (req, res, cliente, responder) => {
   try {
-    const campos = validarCamposPermitidos(req.body, ["nome", "numero_brinco", "data_nascimento", "especie", "raca", "sexo", "peso", "propriedade_id", "mae_id"]);
-    if (campos.erro) return responder(400, { mensagem: campos.erro });
     const { id } = req.params;
+    const dados = validarDadosAnimal(req.body);
+    const { nome, numero_brinco, data_nascimento, especie, raca, sexo, peso, propriedade_id, mae_id } = dados;
 
-    const dados = normalizarDadosAnimal(req.body);
-    if (dados.erro) return responder(400, { mensagem: dados.erro });
-    const { nome, numero_brinco, data_nascimento, especie, raca, sexo, peso, propriedade_id, mae_id: maeId } = dados.valor;
-    const numeroBrinco = { valor: numero_brinco };
-    const dataNascimento = { valor: data_nascimento };
-
-    const animalAtual = await cliente.query(
-      `SELECT a.id
-         FROM animais a
-         JOIN propriedades p ON p.id = a.propriedade_id
-        WHERE a.id = $1
-          AND ($2 = 'admin' OR p.usuario_id = $3)`,
-      [id, req.usuario.perfil, req.usuario.id],
-    );
-
-    if (animalAtual.rows.length === 0) {
-      return responder(404, { mensagem: "Animal não encontrado" });
-    }
-
-    const propriedadeExiste = await cliente.query(
-      `SELECT id, usuario_id
-         FROM propriedades
-        WHERE id = $1
-          AND ($2 = 'admin' OR usuario_id = $3)`,
-      [propriedade_id, req.usuario.perfil, req.usuario.id],
-    );
-
-    if (propriedadeExiste.rows.length === 0) {
-      return responder(404, {
-        mensagem: "Propriedade não encontrada",
-      });
-    }
-
-    if (maeId === Number(id)) {
-      return responder(400, { mensagem: "Um animal não pode ser sua própria mãe" });
-    }
-    if (maeId) {
-      const maeExiste = await cliente.query(
-        `SELECT id FROM animais
-          WHERE id = $1 AND propriedade_id = $2 AND sexo = 'F'`,
-        [maeId, propriedade_id],
-      );
-      if (!maeExiste.rows.length) {
-        return responder(400, { mensagem: "A mãe deve ser uma fêmea da mesma propriedade" });
-      }
-    }
-
-    if (numeroBrinco.valor) {
-      const brincoExistente = await cliente.query(
-        `SELECT 1
-           FROM animais
-          WHERE propriedade_id = $1
-            AND numero_brinco = $2
-            AND id <> $3`,
-        [propriedade_id, numeroBrinco.valor, id],
-      );
-
-      if (brincoExistente.rows.length > 0) {
-        return responder(409, {
-          mensagem:
-            "Ja existe um animal com este numero de brinco nesta propriedade",
-        });
-      }
-    }
+    const propriedade = await validarVinculosAnimal(cliente, req.usuario, dados, id);
 
     const vinculoIncompativel = await cliente.query(
       `SELECT 1
@@ -384,7 +215,7 @@ router.put("/animais/:id", rotaComBanco(async (req, res, cliente, responder) => 
         WHERE de.animal_id = $1
           AND (m.propriedade_id <> $2 OR ld.propriedade_id <> $2)
        LIMIT 1`,
-      [id, propriedade_id, propriedadeExiste.rows[0].usuario_id],
+      [id, propriedade_id, propriedade.usuario_id],
     );
 
     if (vinculoIncompativel.rows.length > 0) {
@@ -417,14 +248,14 @@ router.put("/animais/:id", rotaComBanco(async (req, res, cliente, responder) => 
              RETURNING *`,
       [
         nome,
-        numeroBrinco.valor,
-        dataNascimento.valor,
+        numero_brinco,
+        data_nascimento,
         especie,
         raca,
         sexo,
         peso,
         propriedade_id,
-        maeId,
+        mae_id,
         id,
         req.usuario.perfil,
         req.usuario.id,
@@ -442,24 +273,7 @@ router.put("/animais/:id", rotaComBanco(async (req, res, cliente, responder) => 
       animal: resultado.rows[0],
     });
   } catch (erro) {
-    if (erro.code === "23514" && ["animais_parentesco_consistente", "desmamas_referencias_consistentes"].includes(erro.constraint)) {
-      return responder(400, { mensagem: "O parentesco e o histórico de manejo devem permanecer compatíveis com o animal" });
-    }
-    if (
-      erro.code === "23505" &&
-      erro.constraint === "animais_propriedade_numero_brinco_uidx"
-    ) {
-      return responder(409, {
-        mensagem:
-          "Ja existe um animal com este numero de brinco nesta propriedade",
-      });
-    }
-
-    registrarErro("animais_rota_erro", erro, req);
-
-    responder(500, {
-      mensagem: "Erro ao atualizar animal",
-    });
+    responderErroAnimal(erro, req, responder, "Erro ao atualizar animal");
   }
 }));
 
@@ -467,6 +281,14 @@ router.delete("/animais/:id", rotaComBanco(async (req, res, cliente, responder) 
   try {
     const { id } = req.params;
 
+    // ON DELETE SET NULL também altera filhos e referências de manejo.
+    await cliente.query(
+      `SELECT a.id FROM animais a JOIN propriedades p ON p.id = a.propriedade_id
+        WHERE ($2 = 'admin' OR p.usuario_id = $3)
+          AND (a.id = $1 OR a.mae_id = $1 OR a.id IN
+            (SELECT animal_id FROM desmamas WHERE mae_id = $1))
+        ORDER BY a.id FOR UPDATE OF a`,
+      [id, req.usuario.perfil, req.usuario.id]);
     const resultado = await cliente.query(
       `DELETE FROM animais a
              USING propriedades p

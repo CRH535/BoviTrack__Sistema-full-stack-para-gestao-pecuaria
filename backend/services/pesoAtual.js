@@ -1,3 +1,5 @@
+const ORDEM_ULTIMA_PESAGEM = "p.data_pesagem DESC, p.id DESC";
+
 async function bloquearAnimalParaPeso(cliente, animalId) {
   const resultado = await cliente.query(
     "SELECT id FROM animais WHERE id = $1 FOR UPDATE",
@@ -14,7 +16,7 @@ async function sincronizarPesoAtual(cliente, animalId) {
           SELECT p.peso_kg
             FROM pesagens p
            WHERE p.animal_id = animais.id
-           ORDER BY p.data_pesagem DESC, p.id DESC
+           ORDER BY ${ORDEM_ULTIMA_PESAGEM}
            LIMIT 1
         )
       WHERE id = $1`,
@@ -23,4 +25,4 @@ async function sincronizarPesoAtual(cliente, animalId) {
   if (atualizado.rowCount !== 1) throw new Error("Peso do animal nao atualizado");
 }
 
-module.exports = { bloquearAnimalParaPeso, sincronizarPesoAtual };
+module.exports = { bloquearAnimalParaPeso, sincronizarPesoAtual, ORDEM_ULTIMA_PESAGEM };

@@ -1,20 +1,14 @@
 import Button from "./ui/Button";
+import useConfirmacaoEvento from "../hooks/useConfirmacaoEvento";
+import ConfirmacaoEvento from "./ConfirmacaoEvento";
 import { useEffect, useState } from "react";
 import ConfirmacaoExclusao from "./ConfirmacaoExclusao";
 import GraficoPeso from "./GraficoPeso";
 import api from "../services/api";
 import useFocoFormulario from "../hooks/useFocoFormulario";
 import { formatarDataSemFuso, obterDataAtualLocal } from "../utils/datas";
+import { TIPOS, METODOS } from "../utils/opcoesPesagem";
 
-const TIPOS = [
-  ["NASCIMENTO", "Nascimento"], ["ROTINA", "Rotina"],
-  ["PRE_DESMAMA", "Pré-desmama"], ["DESMAMA", "Desmama"],
-  ["POS_DESMAMA", "Pós-desmama"], ["SOBREANO", "Sobreano"], ["OUTRA", "Outra"],
-];
-const METODOS = [
-  ["BALANCA", "Balança"], ["FITA", "Fita de pesagem"],
-  ["ESTIMATIVA", "Estimativa"], ["OUTRO", "Outro"],
-];
 const ROTULOS = Object.fromEntries([...TIPOS, ...METODOS]);
 const RESUMO_VAZIO = {
   peso_atual: null, peso_nascimento: null, peso_desmama: null,
@@ -66,6 +60,8 @@ function ControlePesagens({ animal, onAtualizarAnimal, refreshKey = 0 }) {
     setComparacoes(indicadores.data.comparacao_lotes);
     setLotes(lotesResposta.data.filter((lote) => Number(lote.propriedade_id) === Number(animal.propriedade_id)));
   }
+
+  const { enviar, dialogo } = useConfirmacaoEvento(carregar);
 
   useEffect(() => {
     let ativo = true;
@@ -127,8 +123,10 @@ function ControlePesagens({ animal, onAtualizarAnimal, refreshKey = 0 }) {
     setProcessando(true); setErro(""); setMensagem("");
     const corpo = { ...dados, peso_kg: Number(dados.peso_kg), lote_id: dados.lote_id ? Number(dados.lote_id) : null, observacao: dados.observacao.trim() || null };
     try {
-      if (editando) await api.put(`/pesagens/${editando}`, corpo);
-      else await api.post(`/animais/${animal.id}/pesagens`, corpo);
+      const salvo = await enviar(evento, config => editando
+        ? api.put(`/pesagens/${editando}`, corpo, config)
+        : api.post(`/animais/${animal.id}/pesagens`, corpo, config));
+      if (!salvo) return;
       setMensagem(editando ? "Pesagem atualizada com sucesso." : "Pesagem registrada com sucesso.");
       setFormulario(false); setEditando(null);
       await Promise.all([carregar(), onAtualizarAnimal?.()]);
@@ -150,6 +148,7 @@ function ControlePesagens({ animal, onAtualizarAnimal, refreshKey = 0 }) {
 
   return (
     <section className="management-section weighing-section">
+      {dialogo && <ConfirmacaoEvento key={dialogo.aviso.confirmacao} {...dialogo} />}
       <div className="section-heading management-heading">
         <div><span className="eyebrow">Crescimento individual</span><h2>Pesagens e desempenho</h2></div>
         <Button startIcon="pesagem" disabled={processando || carregando} type="button" onClick={novo}>{pesagens.length ? "Nova pesagem" : "Registrar primeira pesagem"}</Button>
@@ -167,7 +166,7 @@ function ControlePesagens({ animal, onAtualizarAnimal, refreshKey = 0 }) {
           <div><label htmlFor="controlepesagens-campo-4">Método</label><select id="controlepesagens-campo-4" value={dados.metodo} onChange={(e) => alterar("metodo", e.target.value)}><option value="">Não informado</option>{METODOS.map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}</select></div>
           <div><label htmlFor="controlepesagens-campo-5">Lote na pesagem</label><select id="controlepesagens-campo-5" value={dados.lote_id} onChange={(e) => alterar("lote_id", e.target.value)}><option value="">Não informado</option>{lotes.map((lote) => <option key={lote.id} value={lote.id}>{lote.nome}</option>)}</select></div>
           <div className="management-wide-field"><label htmlFor="controlepesagens-campo-6">Observações</label><textarea id="controlepesagens-campo-6" maxLength="500" value={dados.observacao} onChange={(e) => alterar("observacao", e.target.value)} /></div>
-          <div className="form-actions management-form-actions"><Button startIcon="salvar" loading={processando} disabled={processando || carregando} type="submit">{processando ? "Salvando..." : "Salvar pesagem"}</Button><Button startIcon="fechar" disabled={processando || carregando} className="button-secondary" type="button" onClick={() => setFormulario(false)}>Cancelar</Button></div>
+          <div className="form-actions management-form-actions"><Button startIcon="salvar" loading={processando && !dialogo} disabled={processando || carregando} type="submit">{processando && !dialogo ? "Salvando..." : "Salvar pesagem"}</Button><Button startIcon="fechar" disabled={processando || carregando} className="button-secondary" type="button" onClick={() => setFormulario(false)}>Cancelar</Button></div>
         </fieldset></form>
       )}
 

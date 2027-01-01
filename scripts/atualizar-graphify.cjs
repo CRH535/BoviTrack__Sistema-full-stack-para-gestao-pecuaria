@@ -49,6 +49,18 @@ if (obsoleteVisual.size) {
 }
 if (!g.nodes.some(n => n.id === 'bovitrack_favicon_atual')) g.nodes.push({ id: 'bovitrack_favicon_atual', label: 'Favicon BoviTrack — cabeça bovina', source_file: 'frontend/public/favicon.svg', source_location: 'L1', file_type: 'asset', _origin: 'project_review', confidence: 'EXTRACTED', review_note: 'Identidade atual conferida no SVG e referenciada por frontend/index.html.' });
 const sourceSet = new Set(sources);
+const externalPackages = new Set(['frontend/package.json', 'backend/package.json'].flatMap(file => {
+  const { dependencies, devDependencies } = JSON.parse(read(file));
+  return Object.keys({ ...dependencies, ...devDependencies });
+}));
+const isExternalPackage = node => node.file_type === 'code' && externalPackages.has(node.source_file);
+for (const node of g.nodes) {
+  const file = node.source_file;
+  if (node.file_type === 'code' && file?.startsWith('/src/') && sourceSet.has(`frontend${file}`)) {
+    node.source_file = `frontend${file}`;
+    fixes.push(`Import absoluto do Vite resolvido na raiz do frontend: ${node.source_file}.`);
+  }
+}
 const dependencyMap = new Map();
 function resolveImport(p, spec) {
   if (!spec.startsWith('.')) return null;
@@ -85,7 +97,7 @@ function usage(p) {
   return 'fora_dos_entrypoints_mapeados';
 }
 for (const n of g.nodes) {
-  n.usage_status = usage(n.source_file || '');
+  n.usage_status = isExternalPackage(n) ? 'dependencia_npm_externa' : usage(n.source_file || '');
   if (n.source_file === 'backend/database/contextoRls.js' && n.label === 'comAtor()') n.usage_status = 'compatibilidade_legada';
 }
 fs.writeFileSync(path.join(root, 'graphify-out/graph.json'), JSON.stringify(g, null, 2) + '\n');
@@ -97,7 +109,7 @@ const ids = new Set(g.nodes.map(n => n.id));
 const graphFiles = new Set(g.nodes.map(n => n.source_file));
 const sql = sources.filter(p => p.endsWith('.sql'));
 const code = sources.filter(p => /^(frontend\/src|backend|scripts)\//.test(p) && /\.(js|jsx|cjs)$/.test(p));
-const missing = g.nodes.filter(n => n.source_file && !fs.existsSync(path.join(root, n.source_file)));
+const missing = g.nodes.filter(n => n.source_file && !isExternalPackage(n) && !fs.existsSync(path.join(root, n.source_file)));
 const broken = g.links.filter(e => !ids.has(e.source) || !ids.has(e.target));
 const sqlMissing = sql.filter(p => !graphFiles.has(p));
 const codeMissing = code.filter(p => !graphFiles.has(p));

@@ -10,13 +10,16 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test tests/api.test.js tests/financas.test.js tests/icons.test.js tests/google-oauth.test.js tests/nome-conta.test.js",
+    "test": "node --test tests/api.test.js tests/financas.test.js tests/icons.test.js tests/google-oauth.test.js tests/nome-conta.test.js tests/importacao-texto.test.js tests/importacao-arquivo-csv.test.js tests/importacao-xlsx.test.js tests/importacao-previa.test.js tests/importacao-conferencia.test.js tests/importacao-edicao.test.js tests/importacao-selecao.test.js tests/importacao-identidade.test.js tests/importacao-resolucoes.test.js tests/importacao-plano.test.js tests/confirmacao-evento.test.js",
     "test:icons": "node --test tests/icons.test.js",
     "test:e2e": "node ../scripts/test-isolated.cjs e2e",
+    "test:importacao:arquivos:e2e": "node ../scripts/test-supabase-isolated.cjs --arquivos-ui",
+    "test:importacao:ocr:e2e": "node ../scripts/test-supabase-isolated.cjs --ocr-ui",
     "test:transicoes": "playwright test -c playwright.transitions.config.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
+    "@zip.js/zip.js": "2.31.1",
     "axios": "^1.21.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

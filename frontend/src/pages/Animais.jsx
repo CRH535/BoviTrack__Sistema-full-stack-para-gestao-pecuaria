@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import useFocoFormulario from "../hooks/useFocoFormulario";
 import Button from "../components/ui/Button";
 import useMensagem from "../hooks/useMensagem";
@@ -188,7 +189,12 @@ function Animais() {
           <h1>Gestão de animais</h1>
           <p>Controle a identificação e os dados do seu rebanho.</p>
         </div>
-        <VoltarInicio />
+        <div className="page-header-actions animais-acoes">
+          <Button as={Link} to="/animais/importar" className="button-link" startIcon="resumo">
+            Importar rebanho
+          </Button>
+          <VoltarInicio />
+        </div>
       </header>
 
       {processando && <p role="status">Salvando registros...</p>}

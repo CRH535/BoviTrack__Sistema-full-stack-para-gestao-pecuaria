@@ -136,6 +136,248 @@ test.afterEach(async ({ page }) => {
   await expect(page.locator('[class*="black-hole-"]')).toHaveCount(0);
 });
 
+for (const fluxo of ["pesagem", "vacinacao", "desmama"]) {
+  test("evento importado · " + fluxo, async ({ page }, info) => {
+    test.setTimeout(60000);
+    await prepararFormularios(page);
+    const dose = fluxo === "vacinacao";
+    const desmama = fluxo === "desmama";
+    const tipo = dose ? "vacinacao" : "pesagem";
+    const caminho = dose ? "/vacinacoes" : desmama ? "/desmamas/1/concluir" : "/animais/1/pesagens";
+    const data = "2026-06-20";
+    const atual = dose ? { data, proximaDose: "2026-12-20" }
+      : { data, peso: 278.5, tipo: desmama ? "DESMAMA" : "ROTINA", metodo: "BALANCA" };
+    const aviso = { codigo: "EVENTO_IMPORTADO_SEMELHANTE", tipo, operacao: desmama ? "desmama" : "criar",
+      animal: { nome: "Estrela", brinco: "0012" }, confirmacao: "prova-sintetica", atual,
+      produto: dose ? { nome: "Vacina teste", fabricante: "Fabricante" } : undefined,
+      existentes: [dose ? { data, proximaDose: null, divergencias: ["proxima_dose", "observacao"] } : { ...atual, metodo: null }] };
+    let tentativas = 0, confirmacoes = 0, corpo;
+    await page.route(api + caminho, async route => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const req = route.request();
+      if (!req.headers()["x-confirmacao-evento"]) {
+        tentativas++;
+        corpo = req.postDataJSON();
+        return json(route, aviso, 409);
+      }
+      expect(req.headers()["x-confirmacao-evento"]).toBe(aviso.confirmacao);
+      expect(req.postDataJSON()).toEqual(corpo);
+      confirmacoes++;
+      if (confirmacoes === 1 && !dose && !desmama) return route.abort();
+      if (confirmacoes === 1 && desmama) {
+        aviso.confirmacao = "nova-prova-sintetica";
+        return json(route, { ...aviso, existentes: [...aviso.existentes, atual] }, 409);
+      }
+      if (confirmacoes === 1 && dose) return json(route, {
+        codigo: "CONFIRMACAO_EVENTO_INVALIDA", mensagem: "A confirmação expirou. Revise os dados.",
+      }, 409);
+      return json(route, {}, desmama ? 200 : 201);
+    });
+    await page.goto(dose ? "/vacinacoes?novo=1" : "/animais/1?aba=" + (desmama ? "desmama" : "pesagens"));
+    if (dose) {
+      await page.locator("#vacinacoes-campo-1").selectOption("1");
+      await page.locator("#vacinacoes-campo-2").selectOption("1");
+      await page.locator("#vacinacoes-campo-4").fill(atual.proximaDose);
+    } else {
+      await page.getByRole("button", { name: desmama ? "Concluir" : "Nova pesagem", exact: true }).click();
+    }
+    const form = page.locator(dose ? "details.ui-registration form" : desmama ? "form.conclusion-form" : "form.management-form");
+    await form.locator('input[type="date"]').first().fill(data);
+    if (!dose) await form.locator('input[type="number"]').fill("278.5");
+    const campo = form.locator("textarea");
+    await campo.fill("Manter esta observação");
+    const enviar = form.locator('[type="submit"]');
+    await enviar.click();
+    const dialogo = page.getByRole("dialog", { name: /pode já ter sido registrada/ });
+    const voltar = dialogo.getByRole("button", { name: "Voltar e revisar" });
+    const confirmar = dialogo.getByRole("button", { name: /Registrar outra/ });
+    await expect(voltar).toBeFocused();
+    await expect(dialogo).toContainText("0012");
+    await expect(dialogo).toContainText("20/06/2026");
+    await expect(dialogo).toContainText(dose ? "Fabricante" : desmama ? "conclui a desmama" : "278,50 kg");
+    await page.keyboard.press("Tab");
+    await expect(confirmar).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(voltar).toBeFocused();
+    const celular = info.project.name === "celular";
+    for (const width of celular ? [360, 390] : [768, 1366]) {
+      await page.setViewportSize({ width, height: width === 360 ? 700 : 820 });
+      expect(await dialogo.evaluate(d => [d, ...d.querySelectorAll("table, footer, .evento-conteudo")]
+        .every(el => el.scrollWidth <= el.clientWidth + 1))).toBe(true);
+      await expect(confirmar).toBeInViewport({ ratio: 1 });
+      if (process.env.BOVITRACK_CAPTURAS && ({ 360: "desmama", 390: "vacinacao", 768: "pesagem", 1366: "vacinacao" })[width] === fluxo) {
+        await page.screenshot({ path: process.env.BOVITRACK_CAPTURAS + "/" + fluxo + "-" + width + ".png", animations: "disabled" });
+      }
+    }
+    await page.keyboard.press("Escape");
+    await expect(enviar).toBeFocused();
+    await expect(campo).toHaveValue("Manter esta observação");
+    expect(confirmacoes).toBe(0);
+    await enviar.click();
+    await confirmar.evaluate(btn => { btn.click(); btn.click(); });
+    if (dose) {
+      await expect(dialogo.getByRole("alert")).toContainText("expirou");
+      await expect(voltar).toBeFocused();
+      await voltar.click();
+      await expect(campo).toHaveValue("Manter esta observação");
+      await enviar.click();
+      await confirmar.click();
+    } else if (!desmama) {
+      await expect(dialogo.getByRole("alert")).toContainText("verificar se o registro foi salvo");
+      await expect(voltar).toBeFocused();
+      await dialogo.getByRole("button", { name: "Tentar novamente" }).click();
+    } else {
+      await expect(dialogo.getByRole("alert")).toContainText("mudaram");
+      await expect(voltar).toBeFocused();
+      await expect(dialogo.getByRole("table")).toHaveCount(2);
+      expect(confirmacoes).toBe(1);
+      await confirmar.click();
+    }
+    await expect(dialogo).toHaveCount(0);
+    expect(confirmacoes).toBe(2);
+    expect(tentativas).toBe(dose ? 3 : 2);
+  });
+}
+
+const recuperacoes = [
+  ["504 após gravação", "pesagem", [504], "utilizada"],
+  ["desconexão", "pesagem", ["rede"], "sucesso"],
+  ["timeout", "vacinacao", ["timeout"], "sucesso"],
+  ["408 e 500", "editar pesagem", [408, 500], "sucesso"],
+  ["502 e 503", "editar vacinacao", [502, 503], "sucesso"],
+  ["504 na desmama", "desmama", [504], "sucesso"],
+  ["expirada", "vacinacao", [503], "expirada"],
+  ["cancelamento", "pesagem", [502], "cancelar"],
+  ["acesso recusado", "desmama", [500], 403],
+  ["sessão expirada", "vacinacao", [408], 401],
+  ["troca de sessão", "pesagem", [504], "troca"],
+  ["manejo concluído", "desmama", [504], 409],
+];
+
+for (const [nome, fluxo, falhas, desfecho] of recuperacoes) {
+  test("recuperação manual · " + nome, async ({ page }, info) => {
+    test.setTimeout(45000);
+    await prepararFormularios(page);
+    const editar = fluxo.startsWith("editar");
+    const dose = fluxo.endsWith("vacinacao");
+    const desmama = fluxo === "desmama";
+    const caminho = dose ? (editar ? "/vacinacoes/1" : "/vacinacoes") : desmama
+      ? "/desmamas/1/concluir" : editar ? "/pesagens/1" : "/animais/1/pesagens";
+    const metodo = editar ? "PUT" : "POST";
+    const data = "2026-06-20";
+    const atual = dose ? { data, proximaDose: null }
+      : { data, peso: 278.5, tipo: desmama ? "DESMAMA" : "ROTINA", metodo: "BALANCA" };
+    const aviso = { codigo: "EVENTO_IMPORTADO_SEMELHANTE", tipo: dose ? "vacinacao" : "pesagem",
+      operacao: editar ? "editar" : desmama ? "desmama" : "criar",
+      animal: { nome: "Estrela", brinco: "0012" }, atual, existentes: [atual],
+      produto: dose ? { nome: "Vacina teste", fabricante: "Fabricante" } : undefined };
+    const pedidos = [];
+    let emissoes = 0, gravacoes = 0, leituras = 0;
+    const consumidas = new Set();
+    await page.route(api + "/**", async route => {
+      const req = route.request();
+      if (req.method() === "GET" && new URL(req.url()).pathname === "/animais/1/pesagens") leituras++;
+      if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method())) return route.fallback();
+      const prova = req.headers()["x-confirmacao-evento"];
+      pedidos.push({ metodo: req.method(), url: req.url(), corpo: req.postData(), prova });
+      if (!prova) return json(route, { ...aviso, confirmacao: "sintetica-" + ++emissoes }, 409);
+      const falha = falhas[pedidos.length - 2];
+      if (falha === "rede") return route.abort();
+      if (falha === "timeout") {
+        // Deixa o próprio XHR da aplicação atingir seu limite de 15 segundos.
+        await new Promise(resolve => setTimeout(resolve, 16000));
+        return route.abort().catch(() => {});
+      }
+      if (falha) {
+        if (desfecho === "utilizada") {
+          gravacoes++;
+          consumidas.add(prova);
+        }
+        return json(route, {}, falha);
+      }
+      if (consumidas.has(prova)) return json(route, { codigo: "CONFIRMACAO_EVENTO_UTILIZADA" }, 409);
+      if (desfecho === "expirada") return json(route, {
+        codigo: "CONFIRMACAO_EVENTO_INVALIDA", mensagem: "A confirmação expirou.",
+      }, 409);
+      if (typeof desfecho === "number") return json(route, {
+        mensagem: desfecho === 409 ? "A desmama já foi concluída" : "Acesso encerrado",
+      }, desfecho);
+      gravacoes++;
+      return json(route, {}, editar || desmama ? 200 : 201);
+    });
+    await page.goto(dose ? (editar ? "/vacinacoes" : "/vacinacoes?novo=1")
+      : "/animais/1?aba=" + (desmama ? "desmama" : "pesagens"));
+    if (editar) await page.getByRole("button", { name: "Editar", exact: true }).last().click();
+    else if (dose) {
+      await page.locator("#vacinacoes-campo-1").selectOption("1");
+      await page.locator("#vacinacoes-campo-2").selectOption("1");
+    } else {
+      await page.getByRole("button", { name: desmama ? "Concluir" : "Nova pesagem", exact: true }).click();
+    }
+    const form = page.locator(dose ? "details.ui-registration form" : desmama ? "form.conclusion-form" : "form.management-form");
+    const campo = form.locator("textarea");
+    await campo.fill("Observação a preservar");
+    await form.locator('input[type="date"]').first().fill(data);
+    if (!dose) await form.locator('input[type="number"]').fill("278.5");
+    const salvar = form.locator('[type="submit"]');
+    await salvar.click();
+    const dialogo = page.getByRole("dialog", { name: /pode já ter sido registrada/ });
+    const voltar = dialogo.getByRole("button", { name: "Voltar e revisar" });
+    const repetir = dialogo.getByRole("button", { name: "Tentar novamente" });
+    const mensagem = dialogo.getByRole("alert");
+    const tabela = await dialogo.getByRole("table").innerText();
+    const antes = leituras;
+    await dialogo.getByRole("button", { name: /Registrar outra/ }).click();
+    for (const [i, falha] of falhas.entries()) {
+      await expect(mensagem).toBeVisible({ timeout: falha === "timeout" ? 22000 : 5000 });
+      if (nome === "504 após gravação") console.log("504", await mensagem.innerText(),
+        await dialogo.getByRole("button").allTextContents());
+      await expect(repetir).toBeVisible({ timeout: 2000 });
+      await expect(mensagem).toContainText("verificar se o registro foi salvo");
+      await expect(voltar).toBeFocused();
+      await expect(campo).toHaveValue("Observação a preservar");
+      expect(await dialogo.getByRole("table").innerText()).toBe(tabela);
+      await page.waitForTimeout(250); // janela sem interação para detectar reenvios indevidos
+      expect(pedidos).toHaveLength(i + 2);
+      if (desfecho === "cancelar") break;
+      if (desfecho === "troca") {
+        await page.evaluate(async () => {
+          // Troca de sessão da mesma conta enquanto a decisão permanece aberta.
+          const modulo = new URL("/src/services/api.js", location.origin);
+          const { definirSessaoAcesso } = await import(modulo.href);
+          definirSessaoAcesso({ user: { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }, access_token: "outra-sessao" });
+        });
+      }
+      if (desfecho === "utilizada" && process.env.BOVITRACK_CAPTURAS) {
+        await dialogo.screenshot({ path: process.env.BOVITRACK_CAPTURAS + "/recuperacao-" + info.project.name + ".png" });
+      }
+      await repetir.evaluate(btn => { btn.click(); btn.click(); });
+    }
+    if (desfecho !== "sucesso") {
+      if (desfecho !== "cancelar") {
+        await expect(mensagem).toContainText(desfecho === "troca" ? "sessão mudou" : desfecho === "utilizada" ? "histórico"
+          : desfecho === "expirada" ? "expirou" : desfecho === 409 ? "já foi concluída" : "Acesso encerrado");
+        await expect(dialogo.getByRole("button")).toHaveCount(1);
+        if (desfecho === "utilizada") await expect.poll(() => leituras).toBeGreaterThan(antes);
+      }
+      await page.keyboard.press("Escape");
+      await expect(campo).toHaveValue("Observação a preservar");
+      await expect(salvar).toBeFocused();
+    }
+    await expect(dialogo).toHaveCount(0);
+    const reenvios = ["cancelar", "troca"].includes(desfecho) ? 0 : falhas.length;
+    expect(emissoes).toBe(1);
+    expect(pedidos).toHaveLength(2 + reenvios);
+    expect(pedidos[0].corpo).toContain("Observação a preservar");
+    for (const [i, pedido] of pedidos.entries()) {
+      expect(pedido).toEqual({ metodo, url: api + caminho, corpo: pedidos[0].corpo,
+        prova: i === 0 ? undefined : "sintetica-1" });
+    }
+    expect(gravacoes).toBe(["utilizada", "sucesso"].includes(desfecho) ? 1 : 0);
+    console.log("RECUPERACAO", info.project.name, nome, metodo, caminho, { emissoes, reenvios, gravacoes });
+  });
+}
+
 test("login oferece recuperação e permite revisar a senha antes de entrar", async ({ page }) => {
   await page.route(`${auth}/token**`, (route) => {
     if (route.request().method() === "OPTIONS") return route.fulfill({ headers, status: 204 });

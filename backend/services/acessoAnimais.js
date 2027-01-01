@@ -1,3 +1,14 @@
+async function temAcessoPropriedade(propriedadeId, usuario, cliente) {
+  const resultado = await cliente.query(
+    `SELECT id
+       FROM propriedades
+      WHERE id = $1
+        AND ($2 = 'admin' OR usuario_id = $3)`,
+    [propriedadeId, usuario.perfil, usuario.id],
+  );
+  return resultado.rows.length > 0;
+}
+
 async function buscarAnimalPermitido(animalId, usuario, cliente, bloquear = false) {
   const resultado = await cliente.query(
     `SELECT a.id, a.nome, a.numero_brinco, a.data_nascimento, a.peso,
@@ -44,6 +55,7 @@ async function buscarMaeCompativel(maeId, animal, usuario, cliente) {
 }
 
 module.exports = {
+  temAcessoPropriedade,
   buscarAnimalPermitido,
   buscarLoteCompativel,
   buscarMaeCompativel,

@@ -11,12 +11,32 @@ const api = axios.create({ baseURL: API_URL, allowAbsoluteUrls: false, timeout: 
 let tokenAcesso = null;
 let geracaoSessao = 0;
 let usuarioSessaoId = null;
+let marcadorSessao = Symbol();
+
+// Apenas para descartar decisões de outra sessão na interface. A autorização é da API.
+function idSessao(token) {
+  try {
+    const parte = token.split(".")[1].replaceAll("-", "+").replaceAll("_", "/");
+    return JSON.parse(atob(parte)).session_id;
+  } catch {
+    return null;
+  }
+}
+
+export function sessaoDaTentativa() {
+  return marcadorSessao;
+}
 
 export function definirSessaoAcesso(sessao) {
   const usuarioId = sessao?.user.id ?? null;
+  const novoToken = sessao?.access_token ?? null;
+  if (novoToken !== tokenAcesso || usuarioId !== usuarioSessaoId) {
+    const id = novoToken && idSessao(novoToken);
+    if (!id || usuarioId !== usuarioSessaoId || id !== idSessao(tokenAcesso)) marcadorSessao = Symbol();
+  }
   if (usuarioId !== usuarioSessaoId) geracaoSessao += 1;
   usuarioSessaoId = usuarioId;
-  tokenAcesso = sessao?.access_token ?? null;
+  tokenAcesso = novoToken;
 }
 
 api.interceptors.request.use((config) => {

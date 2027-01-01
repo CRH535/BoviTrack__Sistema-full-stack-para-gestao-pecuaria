@@ -1,0 +1,9 @@
+# Keep the original bytes of the verified OCR modules and third-party notices.
+frontend/public/ocr/importacao-73/*.md -text whitespace=cr-at-eol
+frontend/public/ocr/importacao-73/*.mjs -text whitespace=cr-at-eol
+frontend/public/ocr/importacao-73/*.txt -text whitespace=cr-at-eol
+
+# Preserve the whitespace present in these upstream notices.
+frontend/public/ocr/importacao-73/Emscripten.txt -whitespace
+frontend/public/ocr/importacao-73/Leptonica.txt -whitespace
+frontend/public/ocr/importacao-73/dlmalloc-aviso.txt -whitespace

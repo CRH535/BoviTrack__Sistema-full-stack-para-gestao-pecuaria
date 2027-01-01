@@ -1,5 +1,5 @@
 import Button from "./Button";
-export default function Abas({ itens, ativa, onChange, id = "ficha" }) {
+export default function Abas({ itens, ativa, onChange, id = "ficha", rotulo = "Informações do animal" }) {
   function teclado(event, index) {
     let destino;
     if (event.key === "ArrowRight") destino = (index + 1) % itens.length;
@@ -14,7 +14,7 @@ export default function Abas({ itens, ativa, onChange, id = "ficha" }) {
     }
   }
   return (
-    <div className="ui-tabs" role="tablist" aria-label="Informações do animal">
+    <div className="ui-tabs" role="tablist" aria-label={rotulo}>
       {itens.map((item, index) => (
         <Button startIcon={item.icone}
           id={`${id}-tab-${item.id}`}

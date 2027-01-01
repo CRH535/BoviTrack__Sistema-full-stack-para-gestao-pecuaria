@@ -197,6 +197,9 @@ async function obterImpactoExclusaoPropriedade(
 }
 
 async function executarExclusaoPropriedade(executor, propriedadeId) {
+  // A propriedade já está bloqueada. Reserve os animais antes de remover
+  // os eventos, na mesma ordem das edições e da conferência estabilizada.
+  await executor.query("SELECT id FROM animais WHERE propriedade_id = $1 ORDER BY id FOR UPDATE", [propriedadeId]);
   const parametros = [propriedadeId];
   const exclusoes = {};
   const operacoes = [

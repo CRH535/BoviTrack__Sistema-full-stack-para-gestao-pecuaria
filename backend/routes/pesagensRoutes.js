@@ -1,12 +1,12 @@
 const express = require("express");
+const { contextoManual, ConflitoEvento, conferirEventoManual } = require("./contextoEventoManual");
 const { rotaComBanco } = require("../database/contextoRls");
 const { registrarErro } = require("../utils/log");
-const {
-  buscarAnimalPermitido,
-  buscarLoteCompativel,
-} = require("../services/acessoAnimais");
+const { buscarAnimalPermitido } = require("../services/acessoAnimais");
+const { ErroCadastro } = require("../services/erroCadastro");
+const { criarPesagem, validarLote } = require("../services/criarPesagem");
 const { montarResumoPesagens } = require("../services/calculosPesagem");
-const { bloquearAnimalParaPeso, sincronizarPesoAtual } = require("../services/pesoAtual");
+const { sincronizarPesoAtual } = require("../services/pesoAtual");
 const {
   converterId,
   normalizarDataCalendario,
@@ -38,9 +38,18 @@ function serializarPesagens(linhas) {
   }));
 }
 
-async function validarLote(pesagem, animal, usuario, cliente) {
-  if (!pesagem.loteId) return null;
-  return buscarLoteCompativel(pesagem.loteId, animal.propriedade_id, usuario, cliente);
+function responderErroPesagem(erro, req, responder, mensagem) {
+  if (erro instanceof ConflitoEvento) return responder(409, erro.corpo);
+  if (erro instanceof ErroCadastro) {
+    switch (erro.codigo) {
+      case "ANIMAL_INVALIDO": return responder(400, { mensagem: "ID do animal inválido" });
+      case "DADOS_INVALIDOS": return responder(400, { mensagem: erro.message });
+      case "ANIMAL_NAO_ENCONTRADO": return responder(404, { mensagem: "Animal não encontrado" });
+      case "LOTE_INCOMPATIVEL": return responder(404, { mensagem: "Lote não encontrado na propriedade do animal" });
+    }
+  }
+  registrarErro("pesagens_rota_erro", erro, req);
+  responder(500, { mensagem });
 }
 
 router.get("/animais/:animalId/pesagens", rotaComBanco(async (req, res, cliente, responder) => {
@@ -143,37 +152,31 @@ router.get("/animais/:animalId/pesagens/resumo", rotaComBanco(async (req, res, c
 }));
 
 router.post("/animais/:animalId/pesagens", rotaComBanco(async (req, res, cliente, responder) => {
-  const animalId = converterId(req.params.animalId);
-  if (!animalId) return responder(400, { mensagem: "ID do animal inválido" });
-  const normalizada = normalizarPesagem(req.body);
-  if (normalizada.erro) return responder(400, { mensagem: normalizada.erro });
-  const pesagem = normalizada.valor;
   try {
-    const animal = await buscarAnimalPermitido(animalId, req.usuario, cliente, true);
-    if (!animal) {
-      return responder(404, { mensagem: "Animal não encontrado" });
-    }
-    if (pesagem.loteId && !(await validarLote(pesagem, animal, req.usuario, cliente))) {
-      return responder(404, { mensagem: "Lote não encontrado na propriedade do animal" });
-    }
-
-    await bloquearAnimalParaPeso(cliente, animalId);
-    const resultado = await cliente.query(
-      `INSERT INTO pesagens
-              (animal_id, data_pesagem, peso_kg, tipo_pesagem, metodo,
-               lote_id, observacao, registrado_por)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       RETURNING *`,
-      [animalId, pesagem.dataPesagem, pesagem.pesoKg, pesagem.tipoPesagem,
-        pesagem.metodo, pesagem.loteId, pesagem.observacao, req.usuario.id],
-    );
-    await sincronizarPesoAtual(cliente, animalId);
-    responder(201, { mensagem: "Pesagem registrada com sucesso!", pesagem: resultado.rows[0] });
+    const { pesagem } = await criarPesagem(cliente, req.usuario, req.params.animalId, req.body, contextoManual(req, "criar"));
+    responder(201, { mensagem: "Pesagem registrada com sucesso!", pesagem });
   } catch (erro) {
-    registrarErro("pesagens_rota_erro", erro, req);
-    responder(500, { mensagem: "Erro ao registrar pesagem" });
+    responderErroPesagem(erro, req, responder, "Erro ao registrar pesagem");
   }
 }));
+
+async function bloquearOrigemPesagem(cliente, ator, id) {
+  const localizar = async bloquear => (await cliente.query(
+    `SELECT pe.id, pe.animal_id, a.propriedade_id, pe.data_pesagem, pe.peso_kg,
+            pe.tipo_pesagem, pe.metodo, pe.xmin::text AS versao FROM pesagens pe
+       JOIN animais a ON a.id = pe.animal_id
+       JOIN propriedades p ON p.id = a.propriedade_id
+      WHERE pe.id = $1 AND ($2 = 'admin' OR p.usuario_id = $3)
+      ${bloquear ? "FOR UPDATE OF pe" : ""}`,
+    [id, ator.perfil, ator.id])).rows[0];
+  const origem = await localizar(false);
+  if (!origem) return null;
+  const animal = await buscarAnimalPermitido(origem.animal_id, ator, cliente, true);
+  if (!animal || animal.propriedade_id !== origem.propriedade_id) return null;
+  const atual = await localizar(true);
+  if (!atual || atual.animal_id !== origem.animal_id || atual.propriedade_id !== origem.propriedade_id) return null;
+  return { animal, atual };
+}
 
 router.put("/pesagens/:id", rotaComBanco(async (req, res, cliente, responder) => {
   const id = converterId(req.params.id);
@@ -182,24 +185,11 @@ router.put("/pesagens/:id", rotaComBanco(async (req, res, cliente, responder) =>
   if (normalizada.erro) return responder(400, { mensagem: normalizada.erro });
   const pesagem = normalizada.valor;
   try {
-    const existente = await cliente.query(
-      `SELECT pe.animal_id
-         FROM pesagens pe
-         JOIN animais a ON a.id = pe.animal_id
-         JOIN propriedades p ON p.id = a.propriedade_id
-        WHERE pe.id = $1 AND ($2 = 'admin' OR p.usuario_id = $3)
-        FOR UPDATE OF pe`,
-      [id, req.usuario.perfil, req.usuario.id],
-    );
-    if (!existente.rows[0]) {
-      return responder(404, { mensagem: "Pesagem não encontrada" });
-    }
-    const animal = await buscarAnimalPermitido(existente.rows[0].animal_id, req.usuario, cliente, true);
-    if (pesagem.loteId && !(await validarLote(pesagem, animal, req.usuario, cliente))) {
-      return responder(404, { mensagem: "Lote não encontrado na propriedade do animal" });
-    }
-
-    await bloquearAnimalParaPeso(cliente, animal.id);
+    const origem = await bloquearOrigemPesagem(cliente, req.usuario, id);
+    if (!origem) return responder(404, { mensagem: "Pesagem não encontrada" });
+    const { animal, atual } = origem;
+    await validarLote(cliente, req.usuario, animal, pesagem);
+    await conferirEventoManual(cliente, req.usuario, contextoManual(req, "editar"), animal, pesagem, atual);
     const resultado = await cliente.query(
       `UPDATE pesagens SET data_pesagem = $1, peso_kg = $2, tipo_pesagem = $3,
               metodo = $4, lote_id = $5, observacao = $6,
@@ -211,8 +201,7 @@ router.put("/pesagens/:id", rotaComBanco(async (req, res, cliente, responder) =>
     await sincronizarPesoAtual(cliente, animal.id);
     responder(200, { mensagem: "Pesagem atualizada com sucesso!", pesagem: resultado.rows[0] });
   } catch (erro) {
-    registrarErro("pesagens_rota_erro", erro, req);
-    responder(500, { mensagem: "Erro ao atualizar pesagem" });
+    responderErroPesagem(erro, req, responder, "Erro ao atualizar pesagem");
   }
 }));
 
@@ -220,19 +209,7 @@ router.delete("/pesagens/:id", rotaComBanco(async (req, res, cliente, responder)
   const id = converterId(req.params.id);
   if (!id) return responder(400, { mensagem: "ID da pesagem inválido" });
   try {
-    const existente = await cliente.query(
-      `SELECT pe.animal_id
-         FROM pesagens pe
-         JOIN animais a ON a.id = pe.animal_id
-         JOIN propriedades p ON p.id = a.propriedade_id
-        WHERE pe.id = $1 AND ($2 = 'admin' OR p.usuario_id = $3)
-        FOR UPDATE OF pe`,
-      [id, req.usuario.perfil, req.usuario.id],
-    );
-    if (!existente.rows[0]) {
-      return responder(404, { mensagem: "Pesagem não encontrada" });
-    }
-    await bloquearAnimalParaPeso(cliente, existente.rows[0].animal_id);
+    if (!await bloquearOrigemPesagem(cliente, req.usuario, id)) return responder(404, { mensagem: "Pesagem não encontrada" });
     const resultado = await cliente.query(
       `DELETE FROM pesagens pe
         WHERE pe.id = $1

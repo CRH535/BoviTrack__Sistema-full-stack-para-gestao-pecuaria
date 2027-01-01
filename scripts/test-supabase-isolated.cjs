@@ -1,13 +1,21 @@
 // Exercita o Express e o navegador com PostgreSQL descartável e Auth simulado.
 const assert = require("node:assert/strict");
-const { createHash, randomBytes, randomUUID } = require("node:crypto");
+const { createHash, createHmac, randomBytes, randomUUID } = require("node:crypto");
 const { readFileSync, mkdirSync } = require("node:fs");
 const { createServer } = require("node:http");
 const { once } = require("node:events");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { Client } = require("../backend/node_modules/pg");
+const { createClient } = require("../backend/node_modules/@supabase/supabase-js");
 const { chromium, expect } = require("../frontend/node_modules/@playwright/test");
+const casosBackend = require("./casos-backend-isolado.cjs");
+
+const indiceCaso = process.argv.indexOf("--caso-backend");
+const casoBackend = indiceCaso < 0 ? null : process.argv[indiceCaso + 1];
+if (indiceCaso >= 0 && !Object.hasOwn(casosBackend, casoBackend)) {
+  throw new Error("Caso de backend inválido");
+}
 
 const root = path.resolve(__dirname, "..");
 const backend = path.join(root, "backend");
@@ -61,9 +69,9 @@ const schemaAuth = `
   CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT (auth.jwt()->>'sub')::uuid $$;
 `;
 
-async function criarConta(fixture, nome, admin = false) {
+async function criarConta(fixture, nome, admin = false, email = `${nome.toLowerCase()}@example.test`) {
   const usuario = {
-    id: randomUUID(), email: `${nome.toLowerCase()}@example.test`, created_at: new Date().toISOString(),
+    id: randomUUID(), email, created_at: new Date().toISOString(),
     user_metadata: { nome, ...(!admin && { bovitrack_perfil: "admin" }) },
     app_metadata: { provider: "google", ...(admin && { bovitrack_perfil: "admin" }) },
   };
@@ -100,7 +108,7 @@ function simularAuth(contas, fixture, estado) {
   return async (req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Headers", req.headers["access-control-request-headers"] || "*");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS");
     res.setHeader("Access-Control-Expose-Headers", "X-Supabase-Api-Version");
     res.setHeader("X-Supabase-Api-Version", "2024-01-01");
     res.setHeader("Content-Type", "application/json");
@@ -155,20 +163,50 @@ function simularAuth(contas, fixture, estado) {
     }
     const bearer = req.headers.authorization?.replace(/^Bearer /, "");
     const conta = contas.find(({ tokens }) => tokens.has(bearer));
-    if (req.url === "/auth/v1/user") return conta
-      ? responder(200, conta.usuario)
-      : responder(401, { code: "bad_jwt", message: "Invalid token" });
+    if (req.url.split("?")[0] === "/auth/v1/user") {
+      if (estado.falhaGetUser) return responder(503, { message: "Fixture unavailable" });
+      if (conta && (await fixture.query("SELECT 1 FROM auth.users WHERE id=$1", [conta.usuario.id])).rowCount) {
+        if (req.method === "PUT" && estado.cadastroPendente) {
+          const partes = [];
+          for await (const parte of req) partes.push(parte);
+          const { data, email } = JSON.parse(Buffer.concat(partes));
+          if (data) {
+            conta.usuario.user_metadata = { ...conta.usuario.user_metadata, ...data };
+            await fixture.query("UPDATE auth.users SET raw_user_meta_data=$2 WHERE id=$1",
+              [conta.usuario.id, conta.usuario.user_metadata]);
+          }
+          // A resposta do provedor conserva o endereço atual enquanto a troca é pendente.
+          return responder(200, { ...conta.usuario, ...(email && { new_email: email }) });
+        }
+        return responder(200, conta.usuario);
+      }
+      return responder(401, { code: "bad_jwt", message: "Invalid token" });
+    }
     if (req.method === "POST" && req.url === "/auth/v1/logout?scope=local") {
       if (!conta) return responder(401, { code: "bad_jwt" });
       await fixture.query("DELETE FROM auth.sessions WHERE id=$1 AND user_id=$2", [idDaSessao(bearer), conta.usuario.id]);
       return responder(204);
+    }
+    if (req.method === "POST" && req.url.startsWith("/auth/v1/signup") && estado.cadastroPendente) {
+      const partes = [];
+      for await (const parte of req) partes.push(parte);
+      const { email, data } = JSON.parse(Buffer.concat(partes));
+      const cadastro = await criarConta(fixture, data.nome, false, email);
+      await fixture.query("DELETE FROM auth.sessions WHERE user_id=$1", [cadastro.usuario.id]);
+      cadastro.tokens.clear();
+      cadastro.pendente = true;
+      contas.push(cadastro);
+      return responder(200, cadastro.usuario);
     }
     if (req.url === "/auth/v1/token?grant_type=password") {
       const partes = [];
       for await (const parte of req) partes.push(parte);
       const { email, password } = JSON.parse(Buffer.concat(partes));
       const escolhida = contas.find(({ usuario }) => usuario.email === email);
-      if (escolhida && password === senhaConta) {
+      const existe = escolhida && (await fixture.query("SELECT 1 FROM auth.users WHERE id=$1", [escolhida.usuario.id])).rowCount;
+      if (existe && password === senhaConta) {
+        if (escolhida.pendente) return responder(400, { code: "email_not_confirmed", message: "Email not confirmed" });
+        if (escolhida.usuario.banned_until) return responder(403, { code: "user_banned", message: "User is banned" });
         await iniciarSessao(fixture, escolhida, "password");
         return responder(200, {
         access_token: escolhida.token, refresh_token: "fixture-refresh", token_type: "bearer",
@@ -336,34 +374,110 @@ async function main() {
     criouBanco = true;
     await fixture.connect();
     await fixture.query(schemaAuth);
-    for (const arquivo of ["recriar-bovitrack-auth.sql", "conectar-api-auth.sql"]) {
+    for (const arquivo of ["recriar-bovitrack-auth.sql", "conectar-api-auth.sql",
+      "005_importacoes.sql", "006_eventos_importados.sql", "007_confirmacao_importacao.sql",
+      "008_execucao_importacao.sql", "009_resumo_importacao.sql"]) {
       await fixture.query(readFileSync(path.join(backend, "database/supabase", arquivo), "utf8"));
     }
+    const chavePlano = randomBytes(32);
+    process.env.CONFIRMACAO_IMPORTACAO_CHAVE = chavePlano.toString("hex");
+    await fixture.query("INSERT INTO bovitrack_app.chave_aceite_importacao(chave) VALUES ($1)",
+      [createHmac("sha256", chavePlano).update("importacao-sql-v1").digest()]);
     await fixture.query(`CREATE ROLE "${login}" LOGIN NOINHERIT PASSWORD '${senha}'`);
     criouLogin = true;
     await fixture.query(`GRANT bovitrack_api TO "${login}" WITH SET TRUE, INHERIT FALSE`);
-    const ana = await criarConta(fixture, "Ana");
-    const bia = await criarConta(fixture, "Bia");
-    const operador = await criarConta(fixture, "Operador", true);
-    const contas = [ana, bia, operador];
-    for (const conta of [ana, bia]) renovarLogin(conta, 0, "oauth");
+    const contas = casoBackend ? [] : [
+      await criarConta(fixture, "Ana"), await criarConta(fixture, "Bia"), await criarConta(fixture, "Operador", true),
+    ];
+    const [ana, bia, operador] = contas;
+    if (!casoBackend) for (const conta of [ana, bia]) renovarLogin(conta, 0, "oauth");
     const estadoAuth = { indisponivel: false };
     auth = await criarServidor(simularAuth(contas, fixture, estadoAuth));
     api = await criarServidor();
     Object.assign(process.env, {
       NODE_ENV: "test", SUPABASE_URL: origem(auth), SUPABASE_PUBLISHABLE_KEY: chave,
-      SUPABASE_SECRET_KEY: "", DATABASE_URL: runtimeUrl.href,
-      DB_SSL: "disable", DB_SSL_CA_BASE64: "", DB_SSL_CA_PATH: "", EMAIL_VERIFICATION_REQUIRED: "false",
+      CONFIRMACAO_EVENTO_CHAVE: randomBytes(32).toString("hex"),
+      SUPABASE_SECRET_KEY: casoBackend ? chaveAdmin : "", DATABASE_URL: runtimeUrl.href,
+      DB_SSL: "disable", DB_SSL_CA_BASE64: "", DB_SSL_CA_PATH: "",
       VITE_SUPABASE_URL: origem(auth), VITE_SUPABASE_PUBLISHABLE_KEY: chave, VITE_API_URL: origem(api),
-      VITE_GOOGLE_AUTH_ENABLED: "true",
     });
-    const { createServer: criarVite } = await import(pathToFileURL(path.join(frontend, "node_modules/vite/dist/node/index.js")));
-    vite = await criarVite({ root: frontend, server: { host: "127.0.0.1", port: 0 } });
-    await vite.listen();
-    process.env.FRONTEND_URL = origem(vite.httpServer);
+    if (!casoBackend) Object.assign(process.env, { EMAIL_VERIFICATION_REQUIRED: "false", VITE_GOOGLE_AUTH_ENABLED: "true" });
+    const apenasImportacao = process.argv.includes("--importacao");
+    const criacao = process.argv.includes("--criacao");
+    const bloqueios = process.argv.includes("--bloqueios");
+    const eventos = process.argv.includes("--eventos");
+    const aceite = process.argv.includes("--aceite");
+    const execucao = process.argv.includes("--execucao");
+    const relatorio = process.argv.includes("--relatorio");
+    const plano = process.argv.includes("--plano");
+    const execucaoHttp = process.argv.includes("--execucao-http");
+    const casoSemNavegador = casoBackend && casoBackend !== "email-verification";
+    if (casoSemNavegador || apenasImportacao || criacao || bloqueios || eventos || aceite || execucao || relatorio || plano || execucaoHttp) {
+      process.env.FRONTEND_URL = origem(api);
+    } else {
+      const { createServer: criarVite } = await import(pathToFileURL(path.join(frontend, "node_modules/vite/dist/node/index.js")));
+      vite = await criarVite({ root: frontend, cacheDir: path.join(capturas, "vite-cache"),
+        server: { host: "127.0.0.1", port: 0 } });
+      await vite.listen();
+      process.env.FRONTEND_URL = origem(vite.httpServer);
+    }
     const { app, pool: conectado } = require(path.join(backend, "app"));
     pool = conectado;
     api.on("request", app);
+    if (casoBackend) {
+      const authUrl = origem(auth);
+      const requisitar = async (rota, { metodo = "GET", token, corpo } = {}) => {
+        const resposta = await fetch(origem(api) + rota, {
+          method: metodo,
+          headers: { "Content-Type": "application/json", ...(token && { Authorization: "Bearer " + token }) },
+          body: JSON.stringify(corpo), signal: AbortSignal.timeout(10000),
+        });
+        return { status: resposta.status, dados: await resposta.json() };
+      };
+      const criarIdentidade = async (nome, { admin = false, email = `produtor-${randomUUID()}@example.test` } = {}) => {
+        const conta = await criarConta(fixture, nome, admin, email);
+        contas.push(conta);
+        const login = async (password = senhaConta) => {
+          const sdk = createClient(authUrl, chave, {
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+          });
+          const { data, error } = await sdk.auth.signInWithPassword({ email: conta.usuario.email, password });
+          return error
+            ? { status: error.status, dados: { codigo: error.code } }
+            : { status: 200, dados: { token: data.session.access_token, usuario: data.user } };
+        };
+        const { status, dados } = await login();
+        assert.equal(status, 200, "Login da identidade sintética");
+        // Só sessões emitidas via SDK são usadas nos casos agregados.
+        const sessaoInicial = [...conta.tokens][0];
+        conta.tokens.delete(sessaoInicial);
+        await fixture.query("DELETE FROM auth.sessions WHERE id=$1", [idDaSessao(sessaoInicial)]);
+        return { ...dados, login };
+      };
+      assert.equal((await requisitar("/health/ready")).status, 200, "RLS ativo para a role da API");
+      await assert.rejects(pool.query("SELECT id FROM public.propriedades"), { code: "42501" });
+      const testar = require(path.join(backend, "tests", casosBackend[casoBackend]));
+      const resultado = await testar({
+        requisitar, criarIdentidade, fixture, authUrl, authPublicKey: chave, senhaConta,
+        conectarFixture: async () => {
+          const conexao = new Client({ connectionString: fixtureUrl.href });
+          await conexao.connect();
+          return conexao;
+        },
+        iniciarCadastroPendente: () => { estadoAuth.cadastroPendente = true; },
+        confirmarCadastroLocal: (email) => {
+          const conta = contas.find((item) => item.usuario.email === email);
+          assert.ok(conta?.pendente, "Cadastro pendente no Auth local");
+          conta.pendente = false;
+        },
+        alterarDisponibilidadeAuth: (disponivel) => { estadoAuth.falhaGetUser = !disponivel; },
+        frontendUrl: process.env.FRONTEND_URL,
+      });
+      if (Number.isInteger(resultado?.verificacoes)) {
+        console.log(`${casoBackend}: ${resultado.verificacoes} verificações nomeadas`);
+      }
+      return;
+    }
     const chamar = async (conta, rota, status = 200, method = "GET", dados) => {
       const resposta = await fetch(`${origem(api)}${rota}`, {
         method, headers: { Authorization: `Bearer ${conta.token}`, "Content-Type": "application/json" },
@@ -404,6 +518,109 @@ async function main() {
       for (const tabela of tabelas) dados[tabela] = (await fixture.query(`SELECT * FROM ${tabela} ORDER BY 1,2`)).rows;
       return dados;
     };
+    if (execucaoHttp) {
+      await require("../backend/tests/importacao-execucao-http-integration")({
+        fixture, snapshot, chamar, ana, bia, operador, propriedade, outra, idDaSessao,
+        iniciarSessao, login, pool, api: origem(api),
+      });
+      return;
+    }
+    if (process.argv.includes("--execucao-ui")) {
+      await require("../frontend/tests/importacao-execucao-integrada.cjs")({
+        fixture, snapshot, propriedade, ana, senhaConta, idDaSessao,
+        capturas: process.env.BOVITRACK_CAPTURAS_PLANO ?? capturas,
+        api: origem(api), site: origem(vite.httpServer),
+      });
+      return;
+    }
+    if (process.argv.includes("--arquivos-ui")) {
+      await require("../frontend/tests/importacao-arquivos-integrada.cjs")({
+        fixture, snapshot, propriedade, ana, senhaConta,
+        capturas: process.env.BOVITRACK_CAPTURAS_PLANO ?? capturas,
+        api: origem(api), site: origem(vite.httpServer),
+      });
+      return;
+    }
+    if (process.argv.includes("--ocr-ui")) {
+      await require("../frontend/tests/importacao-ocr-integrada.cjs")({
+        fixture, snapshot, propriedade, ana, senhaConta,
+        capturas: process.env.BOVITRACK_CAPTURAS_PLANO ?? capturas,
+        api: origem(api), site: origem(vite.httpServer),
+      });
+      return;
+    }
+    if (process.argv.includes("--plano-ui")) {
+      await require("../frontend/tests/importacao-plano-integrada.cjs")({
+        fixture, snapshot, propriedade, ana, senhaConta, capturas: process.env.BOVITRACK_CAPTURAS_PLANO ?? capturas,
+        api: origem(api), site: origem(vite.httpServer),
+      });
+      return;
+    }
+    if (process.argv.includes("--importacao-ui")) {
+      const testarPrevia = require("../frontend/tests/importacao-integrada.cjs");
+      await testarPrevia({ fixture, snapshot, propriedade, ana, senhaConta, capturas, api: origem(api), site: origem(vite.httpServer) });
+      return;
+    }
+    if (plano) {
+      await require("../backend/tests/importacao-plano-integration")({
+        fixture, snapshot, chamar, ana, bia, operador, propriedade, outra, idDaSessao,
+        iniciarSessao, login, pool, api: origem(api),
+      });
+      return;
+    }
+    if (relatorio) {
+      await require("../backend/tests/importacao-relatorio-integration")({
+        fixture, snapshot, chamar, ana, bia, operador, propriedade, outra, idDaSessao,
+        iniciarSessao, login, pool, api: origem(api),
+      });
+      return;
+    }
+    if (execucao) {
+      await require("../backend/tests/importacao-execucao-integration")({
+        fixture, snapshot, chamar, ana, bia, operador, propriedade, outra, idDaSessao,
+        iniciarSessao, login, pool, api: origem(api),
+      });
+      return;
+    }
+    if (aceite) {
+      await require("../backend/tests/importacao-confirmacao-integration")({
+        fixture, snapshot, login, ana, bia, operador, propriedade, outra, idDaSessao, iniciarSessao, pool,
+      });
+      return;
+    }
+    if (eventos) {
+      assert.ok(!apenasImportacao && !criacao && !bloqueios);
+      await require("../backend/tests/confirmacao-evento-integration")({
+        fixture, snapshot, chamar, ana, bia, operador, propriedade, outra, idDaSessao,
+        iniciarSessao, login, pool, api: origem(api),
+      });
+      return;
+    }
+    if (bloqueios) {
+      assert.ok(!apenasImportacao && !criacao, "Execute as provas de bloqueios em banco separado");
+      await require("../backend/tests/bloqueios-rebanho-integration")({
+        fixture, snapshot, chamar, ana, bia, operador, propriedade, outra, idDaSessao, login, pool,
+      });
+      return;
+    }
+    if (criacao) {
+      assert.ok(!apenasImportacao, "Execute a criação e a importação em bancos descartáveis separados");
+      await require("../backend/tests/criacao-individual-integration")({
+        snapshot, chamar, login, ana, bia, operador, propriedade, outra, idDaSessao, fixture,
+      });
+      return;
+    }
+    if (apenasImportacao) {
+      if (process.argv.includes("--controles")) {
+        await require("../backend/tests/importacao-controles-integration")({
+          fixture, snapshot, login, ana, bia, operador, propriedade, outra, idDaSessao, criarConta,
+        });
+      }
+      const testarImportacao = require("../backend/tests/importacao-rebanho-integration");
+      await testarImportacao({ fixture, snapshot, chamar, api: origem(api), login, ana, bia, operador,
+        propriedade, outra, idDaSessao });
+      return;
+    }
     const estadoInicial = await snapshot();
     assert.equal((await chamar(ana, "/dashboard")).resumo.propriedades, 1);
     assert.equal((await chamar(operador, "/dashboard")).resumo.propriedades, 2);
@@ -500,8 +717,21 @@ async function main() {
     await fixture.end();
     if (criouBanco) await admin.query(`DROP DATABASE "${banco}" WITH (FORCE)`);
     if (criouLogin) await admin.query(`DROP ROLE "${login}"`);
+    if (casoBackend && criouBanco) console.log("Fixture PostgreSQL removida");
     await admin.end();
   }
 }
 
-main().catch((erro) => { console.error(erro); process.exitCode = 1; });
+main().catch((erro) => {
+  if (casoBackend) {
+    console.error(erro.code ?? erro.name, erro.stack?.split("\n").filter(l => /^    at /.test(l)).slice(0, 7));
+  } else if (["--controles", "--criacao", "--bloqueios", "--eventos", "--aceite", "--execucao", "--relatorio", "--plano",
+    "--plano-ui", "--execucao-http", "--execucao-ui", "--arquivos-ui", "--ocr-ui"].some(flag => process.argv.includes(flag))) {
+    if (process.argv.includes("--ocr-ui")) {
+      console.error(erro.name, erro.message, erro.stack?.split("\n").filter(l => /^    at /.test(l)).slice(0, 7));
+    } else {
+      console.error(erro.codigo ?? erro.code ?? erro.name, erro.stack?.split("\n").filter(l => /^    at /.test(l)).slice(0, 7));
+    }
+  } else console.error(erro);
+  process.exitCode = 1;
+});

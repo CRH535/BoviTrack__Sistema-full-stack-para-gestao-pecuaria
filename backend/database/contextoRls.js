@@ -74,12 +74,13 @@ function identidadeDaRequisicao(req) {
   return { id: req.usuario.id, perfil: req.usuario.perfil, sessionId: req.autenticacao.sessionId };
 }
 
-async function comAtorSupabase(req, executar, { finalidade = "dominio" } = {}) {
+async function comAtorSupabase(req, executar, { finalidade = "dominio", leituraConsistente = false } = {}) {
   const { id, perfil } = req.usuario;
   const { sessionId, autenticadoEm } = req.autenticacao;
   if (!UUID.test(id) || !UUID.test(sessionId || "")) throw erroSessao();
 
   return transacao(pool, async (cliente) => {
+    if (leituraConsistente) await cliente.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
     await cliente.query("SET LOCAL ROLE bovitrack_api");
     await cliente.query(
       `SELECT pg_catalog.set_config('search_path', 'pg_catalog, public, pg_temp', true),

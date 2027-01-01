@@ -6,10 +6,11 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { Client } = require("../backend/node_modules/pg");
 const bcrypt = require("../backend/node_modules/bcryptjs");
+const casosBackend = require("./casos-backend-isolado.cjs");
 
 const root = path.resolve(__dirname, "..");
 const mode = process.argv[2] || "all";
-if (!["all", "integration", "e2e", "offline", "email", "email-flag", "rls"].includes(mode)) throw new Error("Modo inválido");
+if (!["all", "integration", "diagnostic", "case", "e2e", "offline", "email", "email-flag", "rls"].includes(mode)) throw new Error("Modo inválido");
 const adminUrl = new URL(process.env.BOVITRACK_TEST_POSTGRES_URL || "postgresql://postgres@127.0.0.1:55432/postgres");
 if (adminUrl.search || adminUrl.hash || !['postgres:', 'postgresql:'].includes(adminUrl.protocol) || !["127.0.0.1", "localhost", "[::1]"].includes(adminUrl.hostname)) {
   throw new Error("Testes exigem PostgreSQL em loopback; URLs externas são recusadas");
@@ -53,6 +54,32 @@ function run(relativeFile, cwd = "backend", args = []) {
   if (result.status !== 0) throw new Error(`Falhou: ${relativeFile} (exit ${result.status})`);
 }
 
+function executarBackend(args) {
+  const resultado = spawnSync(process.execPath, args, { cwd: root, stdio: "inherit" });
+  if (resultado.error) throw resultado.error;
+  return resultado.status ?? 1;
+}
+
+function agregarBackend(diagnostico) {
+  const entradas = [
+    ["rls e verificações do schema legado", ["scripts/test-isolated.cjs", "rls"]],
+    ...Object.keys(casosBackend).map((caso) => (
+      [caso, ["scripts/test-supabase-isolated.cjs", "--caso-backend", caso]]
+    )),
+  ];
+  let falhas = 0;
+  for (const [nome, args] of entradas) {
+    const codigo = executarBackend(args);
+    console.log(`Backend ${nome}: saída ${codigo}`);
+    if (codigo) {
+      falhas += 1;
+      if (!diagnostico) break;
+    }
+  }
+  if (falhas) throw new Error(`Suíte backend: ${falhas} grupo(s) com falha`);
+  console.log(`OK suíte backend: ${entradas.length} grupos`);
+}
+
 const preparacaoRls = ["014_rls_contexto.sql", "015_rls_autenticacao.sql", "016_rls_verificacao_email.sql", "017_rls_integridade.sql", "018_rls_politicas.sql"];
 const ativacaoRls = "migrations/019_rls_ativacao.sql";
 
@@ -83,6 +110,16 @@ async function testarRollback() {
 }
 
 async function main() {
+  if (["case", "email"].includes(mode)) {
+    const caso = mode === "email" ? "email-verification" : process.argv[3];
+    if (!Object.hasOwn(casosBackend, caso)) throw new Error("Caso de backend inválido");
+    process.exitCode = executarBackend(["scripts/test-supabase-isolated.cjs", "--caso-backend", caso]);
+    return;
+  }
+  if (["all", "integration", "diagnostic"].includes(mode)) {
+    agregarBackend(mode === "diagnostic");
+    if (mode !== "all") return;
+  }
   if (mode === "offline") {
     for (const file of ["security-hardening", "calf-management", "clima", "deletion-impact", "backend-regressions"]) run(`tests/${file}.js`);
     run("--test", "frontend", ["tests/api.test.js", "tests/financas.test.js"]);
@@ -102,11 +139,11 @@ async function main() {
         "supabase/001_schema_bovitrack.sql", "supabase/003_sessoes_refresh.sql",
         "migrations/007_criar_producoes_leiteiras.sql", "migrations/008_criar_pesagens_desmamas.sql",
         "migrations/009_seguranca_sessoes_rate_limit.sql", "migrations/012_integridade_parentesco_indices.sql",
-        mode === 'email' ? 'migrations/013_verificacao_email.sql' : 'migrations/020_estrutura_email_sem_revogar_sessoes.sql',
+        "migrations/020_estrutura_email_sem_revogar_sessoes.sql",
       ]) await client.query(readFileSync(path.join(root, "backend/database", file), "utf8"));
       // A nova migration precisa ser reaplicável sem perda de dados.
       await client.query(readFileSync(path.join(root, "backend/database/migrations/012_integridade_parentesco_indices.sql"), "utf8"));
-      await client.query(readFileSync(path.join(root, 'backend/database/migrations', mode === 'email' ? '013_verificacao_email.sql' : '020_estrutura_email_sem_revogar_sessoes.sql'), 'utf8'));
+      await client.query(lerSql("migrations/020_estrutura_email_sem_revogar_sessoes.sql"));
       for (const name of preparacaoRls) await client.query(lerSql(`migrations/${name}`));
       await client.query(lerSql('migrations/021_email_verificacao_configuravel.sql'));
       await client.query('UPDATE bovitrack_seg.configuracao_email SET obrigatoria=$1',[env.EMAIL_VERIFICATION_REQUIRED === 'true']);
@@ -130,16 +167,9 @@ async function main() {
       await client.query("INSERT INTO receitas(descricao,categoria,valor,data,propriedade_id) VALUES ('Leite E2E','VENDA_LEITE',250,'2026-01-01',$1)", [propId]);
       await client.query(lerSql(ativacaoRls));
     } finally { await client.end(); }
-    if (mode !== "e2e") {
-      const suiteCompleta = ["rls-isolamento", "email-verification", "auth-permissions", "milk-production",
-        "receitas", "calf-management-integration", "backend-regressions-integration"];
-      const suites = {
-        email: ["email-verification"],
-        'email-flag': ['email-feature-flag'],
-        rls: ["rls-isolamento"],
-      }[mode] || suiteCompleta;
-      for (const file of suites) run(`tests/${file}.js`);
-      if (mode !== "email") await testarRollback();
+    if (["rls", "email-flag"].includes(mode)) {
+      run(mode === "rls" ? "tests/rls-isolamento.js" : "tests/email-feature-flag.js");
+      await testarRollback();
       run("scripts/check-security-readonly.js");
       const runtimeUrl = env.DATABASE_URL;
       env.DATABASE_URL = databaseUrl.href;

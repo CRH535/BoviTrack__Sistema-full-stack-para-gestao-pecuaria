@@ -11,7 +11,8 @@ function ConteudoRota() {
   const { concluirEntrada, carregandoPainel } = entrada;
   const painel = useMatch("/");
   const ficha = useMatch("/animais/:id");
-  const aguardaDados = Boolean(painel || ficha);
+  const importacao = useMatch("/animais/importar");
+  const aguardaDados = Boolean(painel || (ficha && !importacao));
 
   useEffect(() => {
     if (!aguardaDados) concluirEntrada();
@@ -35,6 +36,7 @@ export default function LayoutApp() {
   const [busca, setBusca] = useState("");
   const fechar = useCallback(() => setMenu(false), []);
   function sair() {
+    if (!window.dispatchEvent(new Event("bovitrack:antes-de-sair", { cancelable: true }))) return;
     void logout();
     navigate("/login", { replace: true });
   }

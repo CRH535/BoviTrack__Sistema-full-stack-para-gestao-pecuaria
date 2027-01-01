@@ -11,6 +11,7 @@ const AuthCallback = lazy(() => import("./pages/AuthCallback"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Propriedades = lazy(() => import("./pages/Propriedades"));
 const Animais = lazy(() => import("./pages/Animais"));
+const ImportacaoRebanho = lazy(() => import("./pages/ImportacaoRebanho"));
 const FichaAnimal = lazy(() => import("./pages/FichaAnimal"));
 const Lotes = lazy(() => import("./pages/Lotes"));
 const Vacinas = lazy(() => import("./pages/Vacinas"));
@@ -55,6 +56,7 @@ function App() {
               <Route index element={<Dashboard />} />
               <Route path="propriedades" element={<Propriedades />} />
               <Route path="animais" element={<Animais />} />
+              <Route path="animais/importar" element={<ImportacaoRebanho />} />
               <Route path="animais/:id" element={<FichaAnimalRoute />} />
               <Route path="lotes" element={<Lotes />} />
               <Route path="pesagens" element={<Pesagens />} />
