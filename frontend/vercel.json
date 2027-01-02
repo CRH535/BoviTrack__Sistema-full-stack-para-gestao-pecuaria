@@ -1,5 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "npm ci",
+  "buildCommand": "node homologacao-origem-unica/validar-build.cjs && npm run test:icons && vite build --config homologacao-origem-unica/vite.config.mjs",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/**/*.js": {
+      "maxDuration": 30,
+      "installCommand": "npm ci --prefix ../backend"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
@@ -20,13 +30,14 @@
     {
       "source": "/ocr/importacao-73/ocr-worker.mjs",
       "headers": [
-        { "key": "Content-Security-Policy", "value": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'" }
+        { "key": "Content-Security-Policy", "value": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'none'" },
+        { "key": "Content-Type", "value": "text/javascript; charset=utf-8" }
       ]
     }
   ],
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api(?:/|$)|assets(?:/|$)|ocr(?:/|$)|\\.).*)",
       "destination": "/index.html"
     }
   ]
